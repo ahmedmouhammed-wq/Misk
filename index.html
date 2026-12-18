@@ -735,6 +735,7 @@
     <div class="topbar-right">
       <div class="topbar-title" id="topBrandTitle">✦ مِسك للعطور والبخور</div>
       <span class="pill" id="topUserBadge">المستخدم: —</span>
+      <select id="topBranchSel" onchange="switchBranch(this.value)" style="display:none; padding:5px 8px; border-radius:99px; font-family:inherit; font-size:12.5px;" data-tip="الفرع الحالي. الماستر والأدمن يقدروا يبدّلوا بين الفروع"></select>
       <button class="btn btn-soft btn-sm" onclick="openModal('myThemeModal')" title="اختيار مظهر البرنامج (يثبت لحسابك فقط)">🎨</button>
       <span class="pill" id="topShiftBadge">الوردية: —</span>
       <span class="pill" id="abBanner" style="display:none; cursor:pointer; background:#fff3cd; color:#7a5200; border:1px solid #e0b100;" title="اضغط لتأكيد النسخ التلقائي">🗄️ اضغط هنا لتأكيد النسخ التلقائي</span>
@@ -749,6 +750,7 @@
         <button class="btn btn-gold btn-sm" onclick="toggleMoreMenu(event)">⚙️ المزيد ▾</button>
         <div class="more-menu" id="moreMenu">
           <button class="btn btn-soft btn-sm" id="btnOpenUsers" onclick="openUsersModal()">👥 إدارة المستخدمين</button>
+          <button class="btn btn-soft btn-sm br-master" onclick="openBranchMgr()" style="display:none;">🏬 إدارة الفروع</button>
           <button class="btn btn-soft btn-sm" id="btnOpenAudit" onclick="openAuditModal()">🛡️ سجل العمليات</button>
           <button class="btn btn-soft btn-sm admin-only-btn" data-perm="gen_sync" onclick="openCloudModal()">☁️ المزامنة السحابية</button>
           <button class="btn btn-soft btn-sm admin-only-btn" data-perm="gen_sync" onclick="openAutoBackupModal()">🗄️ النسخ التلقائي</button>
@@ -811,6 +813,7 @@
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-gold btn-sm" onclick="openReturnModal()">↩️ تسجيل مرتجع فاتورة</button>
+          <button class="btn btn-soft btn-sm br-only" style="display:none;" onclick="openStockLookup()" data-tip="يعرض كميات الصنف في الفروع الأخرى (الكمية فقط)">🔍 رصيد الفروع</button>
           <button class="btn btn-brand btn-sm" id="btnRecipes" onclick="openRecipesModal()">🧪 إدارة التركيبات</button>
         </div>
       </div>
@@ -989,6 +992,8 @@
         <button class="btn btn-gold btn-sm" onclick="openSuggestModal()">🛒 اقتراح الشراء والراكد</button>
         <button class="btn btn-soft btn-sm" onclick="openAccordSearch()" title="بحث بالأكوردات والنوتات والعطر المماثل">🔎 بحث بالأكوردات</button>
         <button class="btn btn-soft btn-sm" onclick="openCatManager()" title="إضافة وتعديل أقسام المخزون">🏷️ الأقسام</button>
+        <button class="btn btn-soft btn-sm br-only" style="display:none;" onclick="openStockLookup()">🔍 رصيد الفروع</button>
+        <button class="btn btn-soft btn-sm br-only" style="display:none;" onclick="openTransferModal()" data-tip="تحويل بضاعة من الفرع الحالي لفرع آخر">🚚 تحويل لفرع</button>
         <button class="btn btn-soft btn-sm" onclick="openBcCheck()" data-tip="يفحص الباركودات: الفاضي والمكرر وغير الرسمي (EAN-13) ويسمح بتوليد باركود رسمي للأصناف">🔎 فحص الباركودات</button>
         <input type="text" id="invSearchInput" placeholder="بحث بالاسم أو الكود أو الباركود أو الأكورد..." oninput="invOnSearch()" style="padding:9px 12px; border:1px solid #cfc5b0; border-radius:9px; background:#fff; min-width:250px;">
       </div>
@@ -1904,6 +1909,16 @@
   </div>
 </div>
 
+<div id="branchModal" class="modal-backdrop"><div class="modal-box" style="max-width:1100px;"><div class="modal-head"><h3>🏬 إدارة الفروع</h3><button class="btn btn-soft btn-sm" onclick="closeModal('branchModal')">إغلاق</button></div><div id="branchBody"></div></div></div>
+<div id="stockLookupModal" class="modal-backdrop"><div class="modal-box" style="max-width:760px;"><div class="modal-head"><h3>🔍 رصيد الفروع (الكميات فقط)</h3><button class="btn btn-soft btn-sm" onclick="closeModal('stockLookupModal')">إغلاق</button></div>
+  <input id="slQ" placeholder="🔍 اسم الصنف / الكود / الباركود" oninput="slRun()" style="margin-bottom:10px;"><div id="slBody"></div></div></div>
+<div id="trfModal" class="modal-backdrop"><div class="modal-box" style="max-width:760px;"><div class="modal-head"><h3>🚚 تحويل بضاعة بين الفروع</h3><button class="btn btn-soft btn-sm" onclick="closeModal('trfModal')">إغلاق</button></div>
+  <div class="hr-form"><div class="field"><label>من</label><div id="trfFrom" style="font-weight:800; padding:8px 0;"></div></div>
+  <div class="field"><label>إلى</label><select id="trfTo"></select></div>
+  <div class="field" style="grid-column:1/-1;"><label>الصنف</label><select id="trfItem"></select></div>
+  <div class="field"><label>الكمية</label><input type="number" id="trfQty" min="0" step="0.5"></div></div>
+  <button class="btn btn-brand" onclick="doTransfer()">تنفيذ التحويل</button><h4 style="margin:14px 0 6px;">آخر التحويلات</h4><div id="trfLog"></div></div></div>
+
 <div id="bcModal" class="modal-backdrop">
   <div class="modal-box" style="max-width:900px;">
     <div class="modal-head"><h3>🔎 فحص الباركودات</h3><button class="btn btn-soft btn-sm" onclick="closeModal('bcModal')">إغلاق</button></div>
@@ -2166,6 +2181,8 @@ function migrateToV15(d) {
   try { ensureUserPerms(d); } catch (e) {}
   try { sortCollectionsByDate(d); } catch (e) {}
   if (!Array.isArray(d.customerRequests)) d.customerRequests = [];
+  if (!d.branchStore || typeof d.branchStore !== 'object') d.branchStore = {};
+  if (!Array.isArray(d.branchTransfers)) d.branchTransfers = [];
   if (!Array.isArray(d.categories) || !d.categories.length) {
     const base = ['زيوت عطرية', 'عطور جاهزة', 'بخور ومباخر', 'زجاجات ومستلزمات', 'مسك ومعطرات'];
     (d.inventory || []).forEach(i => { if (i.category && !base.includes(i.category)) base.push(i.category); });
@@ -2212,7 +2229,11 @@ function migrateToV15(d) {
 
 function stampBranch(d) {
   const b = d.activeBranch || MAIN_BRANCH_ID;
-  ['inventory','contacts','sales','returns','purchases','safeTx','stocktakes','closings','recipes'].forEach(k => {
+  const cb = (d._br && d._br.cur) || b;
+  ['inventory','sales','returns','purchases','safeTx','stocktakes','closings'].forEach(k => {
+    (d[k] || []).forEach(r => { if (r && !r.branch_id) r.branch_id = cb; });
+  });
+  ['contacts','recipes'].forEach(k => {
     (d[k] || []).forEach(r => { if (r && !r.branch_id) r.branch_id = b; });
   });
   (d.safes || []).forEach(r => { if (r && !r.branch_id) r.branch_id = b; });
@@ -2548,7 +2569,7 @@ function cloudAskChoice(title, html, buttons) {
 
 function cloudDownloadLocalCopy(tag) {
   try {
-    const blob = new Blob([JSON.stringify({ app: 'Misk_POS_v28', exportedAt: new Date().toISOString(), data: db }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'Misk_POS_v28', exportedAt: new Date().toISOString(), data: dbPersist(db) }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `Misk_${tag}_${toIsoDateSafe(new Date())}.json`;
@@ -2656,7 +2677,7 @@ function cloudApplyDoc(doc, version, keepDirty) {
   _auditPrev = auditSnapshot(db);
   const st = cloudGetState();
   st.version = version; st.lastSync = Date.now(); st.lastError = null;
-  if (keepDirty) { st.dirty = true; st.seq = (st.seq || 0) + 1; } else { st.dirty = false; cloudBaseSave(JSON.parse(JSON.stringify(db))); }
+  if (keepDirty) { st.dirty = true; st.seq = (st.seq || 0) + 1; } else { st.dirty = false; cloudBaseSave(JSON.parse(JSON.stringify(dbPersist(db)))); }
   cloudSaveState();
   populateLoginAccounts();
   if (sessionUser) {
@@ -2685,8 +2706,8 @@ async function cloudLink() {
       [
         { label: '☁️ ارفع بيانات هذا الجهاز', cls: 'btn-ok', fn: async () => {
           try {
-            const r = await cloudHttp('/rest/v1/shop_data', { method: 'POST', body: { id: CLOUD_DOC, data: db, version: 1 }, headers: { Prefer: 'return=representation' } });
-            st.version = (r && r[0] && r[0].version) || 1; st.dirty = false; st.lastSync = Date.now(); st.lastError = null; cloudSaveState(); cloudBaseSave(JSON.parse(JSON.stringify(db)));
+            const r = await cloudHttp('/rest/v1/shop_data', { method: 'POST', body: { id: CLOUD_DOC, data: dbPersist(db), version: 1 }, headers: { Prefer: 'return=representation' } });
+            st.version = (r && r[0] && r[0].version) || 1; st.dirty = false; st.lastSync = Date.now(); st.lastError = null; cloudSaveState(); cloudBaseSave(JSON.parse(JSON.stringify(dbPersist(db))));
             showToast('تم رفع البيانات للسحابة وتفعيل المزامنة.');
           } catch (e) { st.lastError = e.message; cloudSaveState(); showToast('فشل الرفع: ' + e.message); }
           updateCloudBadge(); renderCloudModal();
@@ -2730,7 +2751,7 @@ async function cloudPush() {
   const seqAtStart = st.seq || 0;
   updateCloudBadge('busy');
   try {
-    const pushedDoc = JSON.parse(JSON.stringify(db));
+    const pushedDoc = JSON.parse(JSON.stringify(dbPersist(db)));
     const rows = await cloudHttp(`/rest/v1/shop_data?id=eq.${CLOUD_DOC}&version=eq.${st.version}`, {
       method: 'PATCH',
       body: { data: pushedDoc, version: st.version + 1, updated_at: new Date().toISOString() },
@@ -2764,7 +2785,7 @@ async function cloudHandleConflict() {
     let row;
     try { row = await cloudFetchRow(true); } catch (e) { return; }
     if (!row) { st.version = null; cloudSaveState(); return; }
-    const localClone = JSON.parse(JSON.stringify(db));
+    const localClone = JSON.parse(JSON.stringify(dbPersist(db)));
     localStorage.setItem(DB_KEY, JSON.stringify(row.data));
     const cloudNorm = JSON.parse(JSON.stringify(loadDB()));
     let base = cloudBaseLoad();
@@ -2947,7 +2968,7 @@ async function cloudForcePush() {
     const row = await cloudFetchRow(false);
     const st = cloudGetState();
     if (!row) {
-      const r = await cloudHttp('/rest/v1/shop_data', { method: 'POST', body: { id: CLOUD_DOC, data: db, version: 1 }, headers: { Prefer: 'return=representation' } });
+      const r = await cloudHttp('/rest/v1/shop_data', { method: 'POST', body: { id: CLOUD_DOC, data: dbPersist(db), version: 1 }, headers: { Prefer: 'return=representation' } });
       st.version = (r && r[0] && r[0].version) || 1; st.dirty = false; st.lastSync = Date.now(); st.lastError = null; cloudSaveState();
     } else {
       st.version = row.version; st.dirty = true; st.seq = (st.seq || 0) + 1; cloudSaveState();
@@ -2964,7 +2985,7 @@ function cloudStartTimers() {
 
 function cloudInit() {
   const st = cloudGetState();
-  if (st.refresh && !st.dirty && !cloudBaseLoad()) cloudBaseSave(JSON.parse(JSON.stringify(db)));
+  if (st.refresh && !st.dirty && !cloudBaseLoad()) cloudBaseSave(JSON.parse(JSON.stringify(dbPersist(db))));
   updateCloudBadge();
   window.addEventListener('online', () => { st.lastError = null; cloudSyncNow(); });
   window.addEventListener('offline', () => { st.lastError = 'offline'; updateCloudBadge(); });
@@ -3006,7 +3027,7 @@ async function abHandleSet(h) {
   const d = await abIdb();
   await new Promise((res, rej) => { const tx = d.transaction('h', 'readwrite'); if (h) tx.objectStore('h').put(h, DB_KEY); else tx.objectStore('h').delete(DB_KEY); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
 }
-function abPayload() { return { app: 'Misk_POS_v28', exportedAt: new Date().toISOString(), data: db }; }
+function abPayload() { return { app: 'Misk_POS_v28', exportedAt: new Date().toISOString(), data: dbPersist(db) }; }
 function abDateStr() { return toIsoDateSafe(new Date()); }
 
 async function abWriteLocal(interactive) {
@@ -3132,7 +3153,184 @@ function abInit() {
   document.addEventListener('keydown', () => { if (abNeedsPerm && !abRunning) abRun(false, true); }, true);
 }
 
-function loadDB() {
+/* ================= الفروع ================= */
+const BR_ARRAYS = ['inventory', 'sales', 'returns', 'purchases', 'safeTx', 'stocktakes', 'closings'];
+let curBranchId = MAIN_BRANCH_ID;
+function emptyBag() { const o = {}; BR_ARRAYS.forEach(k => { o[k] = []; }); o.nextSaleSeq = 1; return o; }
+function brList() { return (db.branches || []).filter(b => b); }
+function brById(id) { return brList().find(b => b.id === id); }
+function brName(id) { const b = brById(id); return b ? b.name : id; }
+function brHasMany() { return brList().length > 1; }
+function brCodePrefix() { const b = brById(curBranchId); return (curBranchId !== MAIN_BRANCH_ID && b && b.code) ? String(b.code).toUpperCase() : ''; }
+
+// يرجع نسخة قابلة للحفظ (الفرع الرئيسي في المفاتيح العادية + باقي الفروع في branchStore)
+function dbPersist(d) {
+  if (!d || !d._br) return d;
+  const out = Object.assign({}, d);
+  const store = Object.assign({}, d.branchStore || {});
+  const bag = Object.assign({}, store[d._br.cur] || {});
+  BR_ARRAYS.forEach(k => { bag[k] = d[k]; out[k] = d._br.main[k]; });
+  bag.nextSaleSeq = d.nextSaleSeq; out.nextSaleSeq = d._br.main.nextSaleSeq;
+  store[d._br.cur] = bag; out.branchStore = store;
+  delete out._br;
+  return out;
+}
+// يحوّل db لعرض الفرع الحالي (تبديل المصفوفات في نفس الكائن)
+function applyBranchView(d, id) {
+  if (!d) return d;
+  if (d._br) { const p = dbPersist(d); Object.keys(d).forEach(k => { delete d[k]; }); Object.assign(d, p); }
+  if (!d.branchStore || typeof d.branchStore !== 'object') d.branchStore = {};
+  const target = (id && brListFor(d).some(b => b.id === id)) ? id : MAIN_BRANCH_ID;
+  curBranchId = target;
+  if (target === MAIN_BRANCH_ID) return d;
+  const bag = d.branchStore[target] = Object.assign(emptyBag(), d.branchStore[target] || {});
+  d._br = { cur: target, main: {} };
+  BR_ARRAYS.forEach(k => { d._br.main[k] = d[k]; d[k] = bag[k]; });
+  d._br.main.nextSaleSeq = d.nextSaleSeq; d.nextSaleSeq = bag.nextSaleSeq || 1;
+  return d;
+}
+function brListFor(d) { return (d.branches || []); }
+function getBranchBag(id) {
+  if (id === curBranchId) return db;
+  if (id === MAIN_BRANCH_ID) return db._br ? db._br.main : db;
+  if (!db.branchStore) db.branchStore = {};
+  return (db.branchStore[id] = Object.assign(emptyBag(), db.branchStore[id] || {}));
+}
+function brVisibleFor(u) { return brList().filter(b => isTop(u) || b.id === (u && u.branchId || MAIN_BRANCH_ID) || b.shareStock); }
+function userBranch(u) { const id = u && u.branchId; return (id && brById(id)) ? id : MAIN_BRANCH_ID; }
+
+function switchBranch(id) {
+  if (!sessionUser || !isTop(sessionUser)) return;
+  if (!brById(id) || id === curBranchId) return;
+  saveDB(db, { silentToast: true, fromAuto: true });
+  applyBranchView(db, id);
+  _auditPrev = auditSnapshot(db);
+  posCart = []; purLines = [];
+  refreshAll(); updateBranchUI();
+  showToast('أنت الآن في: ' + brName(id));
+}
+function updateBranchUI() {
+  const sel = document.getElementById('topBranchSel'); if (!sel) return;
+  const many = brHasMany() && !!sessionUser;
+  sel.style.display = many ? '' : 'none';
+  if (!many) return;
+  const canSwitch = isTop(sessionUser);
+  sel.innerHTML = brList().map(b => `<option value="${b.id}" ${b.id === curBranchId ? 'selected' : ''}>🏬 ${invEsc(b.name)}</option>`).join('');
+  sel.disabled = !canSwitch;
+  document.querySelectorAll('.br-only').forEach(e => { e.style.display = brHasMany() ? '' : 'none'; });
+  document.querySelectorAll('.br-master').forEach(e => { e.style.display = isMaster(sessionUser) ? '' : 'none'; });
+}
+
+/* --- إدارة الفروع (ماستر) --- */
+function openBranchMgr() {
+  if (!isMaster(sessionUser)) return showToast('إدارة الفروع للماستر فقط.');
+  renderBranchMgr(); openModal('branchModal');
+}
+function renderBranchMgr() {
+  const sum = b => {
+    const bag = getBranchBag(b.id);
+    const since = toIsoDateSafe(new Date(Date.now() - 29 * 86400000));
+    const s30 = (bag.sales || []).filter(s => (s.isoDate || '') >= since);
+    const sales = s30.reduce((a, s) => a + Number(s.total || 0), 0), profit = s30.reduce((a, s) => a + Number(s.profit || 0), 0);
+    const stock = (bag.inventory || []).reduce((a, i) => a + Number(i.qty || 0) * Number(i.cost || 0), 0);
+    const cash = (bag.safeTx || []).reduce((a, t) => a + Number(t.inAmt || 0) - Number(t.outAmt || 0), 0);
+    return { sales, profit, n: s30.length, stock, cash, items: (bag.inventory || []).length };
+  };
+  document.getElementById('branchBody').innerHTML = `
+    <div class="table-wrap"><table data-nosort><thead><tr><th>الفرع</th><th>كود الفواتير</th><th>أصناف</th><th>مبيعات 30 يوم</th><th>ربح 30 يوم</th><th>قيمة المخزون (تكلفة)</th><th>صافي حركة الخزائن</th><th>إظهار أرصدة بضاعته للمستخدمين</th><th></th></tr></thead><tbody>
+    ${brList().map(b => { const s = sum(b); return `<tr><td><strong>${invEsc(b.name)}</strong>${b.id === MAIN_BRANCH_ID ? ' <span class="tag tag-info">رئيسي</span>' : ''}</td>
+      <td>${b.id === MAIN_BRANCH_ID ? '—' : `<input value="${invEsc(b.code || '')}" maxlength="3" style="width:60px; padding:4px;" onchange="brSetCode('${b.id}', this.value)">`}</td>
+      <td>${s.items}</td><td>${fmtMoney(s.sales)} (${s.n})</td><td>${fmtMoney(s.profit)}</td><td>${fmtMoney(s.stock)}</td><td>${fmtMoney(s.cash)}</td>
+      <td><label><input type="checkbox" ${b.shareStock ? 'checked' : ''} onchange="brToggleShare('${b.id}', this.checked)"> ${b.shareStock ? 'ظاهرة' : 'مخفية'}</label></td>
+      <td style="white-space:nowrap;"><button class="btn btn-soft btn-sm" onclick="brRename('${b.id}')">تسمية</button>${b.id !== MAIN_BRANCH_ID ? `<button class="btn btn-bad btn-sm" onclick="brDelete('${b.id}')">حذف</button>` : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;"><input id="brNewName" placeholder="اسم فرع جديد" style="max-width:240px;"><input id="brNewCode" placeholder="كود (مثال: B)" maxlength="3" style="max-width:110px;"><button class="btn btn-brand btn-sm" onclick="brAdd()">➕ إضافة فرع</button></div>
+    <p style="font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.8;">• كل فرع له مخزون وخزائن وفواتير بيع وشراء وجرد ومرتجعات منفصلة. العملاء والموردين والتركيبات وشؤون العاملين مشتركة.<br>
+    • "إظهار الأرصدة": لو متفعّلة، المستخدمين في الفروع التانية يقدروا يبحثوا ويشوفوا <strong>كميات</strong> أصناف الفرع ده فقط (من غير أسعار ولا خزائن ولا أدراج).<br>
+    • تحدد فرع كل مستخدم من إدارة المستخدمين. الماستر والأدمن يقدروا يبدّلوا بين الفروع من الشريط العلوي.</p>`;
+}
+function brAdd() {
+  const name = document.getElementById('brNewName').value.trim(); let code = document.getElementById('brNewCode').value.trim().toUpperCase();
+  if (!name) return showToast('اكتب اسم الفرع.');
+  if (!code) code = 'B' + brList().length;
+  if (brList().some(b => String(b.code || '').toUpperCase() === code)) return showToast('الكود مستخدم.');
+  const id = 'br_' + Date.now();
+  db.branches.push({ id, name, code, shareStock: false });
+  getBranchBag(id);
+  logAudit('إضافة فرع', name); saveDB(db, { silentToast: true, fromAuto: true }); renderBranchMgr(); updateBranchUI(); renderUsersModalFull();
+}
+function brSetCode(id, v) { const b = brById(id); v = String(v || '').trim().toUpperCase(); if (!b) return; if (v && brList().some(x => x.id !== id && String(x.code || '').toUpperCase() === v)) { showToast('الكود مستخدم.'); return renderBranchMgr(); } b.code = v; saveDB(db, { silentToast: true, fromAuto: true }); }
+function brRename(id) { const b = brById(id); if (!b) return; const n = prompt('اسم الفرع:', b.name); if (n && n.trim()) { b.name = n.trim(); saveDB(db, { silentToast: true, fromAuto: true }); renderBranchMgr(); updateBranchUI(); } }
+function brToggleShare(id, on) { const b = brById(id); if (!b) return; b.shareStock = !!on; logAudit('ظهور فرع', b.name + ': ' + (on ? 'ظاهر' : 'مخفي')); saveDB(db, { silentToast: true, fromAuto: true }); renderBranchMgr(); }
+function brDelete(id) {
+  const b = brById(id); if (!b || id === MAIN_BRANCH_ID) return;
+  const bag = getBranchBag(id);
+  if (BR_ARRAYS.some(k => (bag[k] || []).length)) return showToast('الفرع فيه بيانات. لا يمكن حذفه (حوّل البضاعة أو جمّده من الظهور بدل الحذف).');
+  if (db.users.some(u => u.branchId === id)) return showToast('فيه مستخدمين تابعين للفرع ده. غيّر فرعهم أولاً.');
+  if (id === curBranchId) return showToast('بدّل لفرع تاني أولاً.');
+  if (!confirm('حذف الفرع "' + b.name + '"؟')) return;
+  db.branches = db.branches.filter(x => x.id !== id); delete db.branchStore[id];
+  saveDB(db, { silentToast: true, fromAuto: true }); renderBranchMgr(); updateBranchUI();
+}
+
+/* --- رصيد الفروع الأخرى (كميات فقط) --- */
+function openStockLookup() { document.getElementById('slQ').value = ''; slRun(); openModal('stockLookupModal'); setTimeout(() => document.getElementById('slQ').focus(), 60); }
+function slRun() {
+  const q = (document.getElementById('slQ').value || '').trim().toLowerCase();
+  const box = document.getElementById('slBody');
+  const brs = brVisibleFor(sessionUser);
+  if (!q) { box.innerHTML = '<p style="color:var(--muted);">اكتب اسم الصنف أو كوده أو الباركود.</p>'; return; }
+  const key = i => (i.barcode && String(i.barcode)) || (i.code && String(i.code)) || String(i.name || '').trim();
+  const map = new Map();
+  brs.forEach(b => (getBranchBag(b.id).inventory || []).forEach(i => {
+    if (!((i.name || '') + ' ' + (i.code || '') + ' ' + (i.barcode || '')).toLowerCase().includes(q)) return;
+    const k = key(i); const o = map.get(k) || { name: i.name, unit: i.unit, q: {} }; o.q[b.id] = (o.q[b.id] || 0) + Number(i.qty || 0); map.set(k, o);
+  }));
+  const rows = Array.from(map.values()).slice(0, 60);
+  box.innerHTML = rows.length ? `<div class="table-wrap"><table data-nosort><thead><tr><th>الصنف</th>${brs.map(b => `<th>${invEsc(b.name)}${b.id === curBranchId ? ' (هنا)' : ''}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td>${invEsc(r.name)}</td>${brs.map(b => { const v = r.q[b.id]; return `<td style="font-weight:800; color:${v > 0 ? 'var(--ok)' : 'var(--muted)'};">${v === undefined ? '—' : v + ' ' + invEsc(r.unit || '')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '<p>لا توجد نتائج.</p>';
+}
+
+/* --- تحويل بضاعة بين الفروع --- */
+function openTransferModal() {
+  if (!can2('inv_qty')) return showToast('التحويل بين الفروع يتطلب صلاحية تعديل الرصيد.');
+  const others = brList().filter(b => b.id !== curBranchId);
+  if (!others.length) return showToast('لا يوجد فرع آخر.');
+  document.getElementById('trfTo').innerHTML = others.map(b => `<option value="${b.id}">${invEsc(b.name)}</option>`).join('');
+  document.getElementById('trfFrom').textContent = brName(curBranchId);
+  document.getElementById('trfItem').innerHTML = db.inventory.filter(i => Number(i.qty) > 0).map(i => `<option value="${i.id}">${invEsc(i.name)} — متاح ${i.qty} ${invEsc(i.unit || '')}</option>`).join('');
+  document.getElementById('trfQty').value = '';
+  renderTransferLog(); openModal('trfModal');
+}
+function renderTransferLog() {
+  const l = (db.branchTransfers || []).slice(0, 15);
+  document.getElementById('trfLog').innerHTML = l.length ? `<div class="table-wrap"><table data-nosort><thead><tr><th>التاريخ</th><th>الصنف</th><th>الكمية</th><th>من</th><th>إلى</th><th>بواسطة</th></tr></thead><tbody>${l.map(t => `<tr><td>${invEsc(t.date)}</td><td>${invEsc(t.itemName)}</td><td>${t.qty}</td><td>${invEsc(brName(t.from))}</td><td>${invEsc(brName(t.to))}</td><td>${invEsc(t.by || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p style="color:var(--muted);">لا توجد تحويلات.</p>';
+}
+function doTransfer() {
+  if (!can2('inv_qty')) return;
+  const to = document.getElementById('trfTo').value, id = Number(document.getElementById('trfItem').value), qty = parseFloat(document.getElementById('trfQty').value);
+  const it = db.inventory.find(i => Number(i.id) === id);
+  if (!it || !to || !(qty > 0)) return showToast('اختر الصنف واكتب كمية صحيحة.');
+  if (qty > Number(it.qty)) return showToast('الكمية أكبر من المتاح.');
+  const bag = getBranchBag(to);
+  let t = (bag.inventory || []).find(x => (it.barcode && x.barcode === it.barcode) || (it.code && x.code === it.code) || (x.name === it.name));
+  if (!t) {
+    const nid = (bag.inventory || []).reduce((m, x) => Math.max(m, Number(x.id) || 0), 100) + 1;
+    t = Object.assign(JSON.parse(JSON.stringify(it)), { id: nid, qty: 0, branch_id: to });
+    bag.inventory.push(t);
+  }
+  it.qty = parseFloat((Number(it.qty) - qty).toFixed(3));
+  t.qty = parseFloat((Number(t.qty || 0) + qty).toFixed(3));
+  const now = new Date();
+  if (!Array.isArray(db.branchTransfers)) db.branchTransfers = [];
+  db.branchTransfers.unshift({ id: 'trf_' + Date.now(), date: formatArabicDateTime(now), isoDate: toIsoDateSafe(now), from: curBranchId, to, itemName: it.name, itemCode: it.code || '', barcode: it.barcode || '', qty, by: sessionUser.name });
+  logAudit('تحويل بضاعة', `${it.name} × ${qty}: ${brName(curBranchId)} ← ${brName(to)}`);
+  saveDB(db, { silentToast: true, fromAuto: true });
+  _auditPrev = auditSnapshot(db);
+  renderInventory(); openTransferModal(); showToast('تم التحويل.');
+}
+
+function loadDB() { return applyBranchView(loadDBRaw(), curBranchId); }
+function loadDBRaw() {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (!raw) {
@@ -3179,6 +3377,8 @@ function loadDB() {
       lastBackupAt: parsed.lastBackupAt || null,
       categories: Array.isArray(parsed.categories) ? parsed.categories : undefined,
       customerRequests: Array.isArray(parsed.customerRequests) ? parsed.customerRequests : [],
+      branchStore: (parsed.branchStore && typeof parsed.branchStore === 'object') ? parsed.branchStore : {},
+      branchTransfers: Array.isArray(parsed.branchTransfers) ? parsed.branchTransfers : [],
       hr: {
         attendance: Array.isArray(parsed.hr?.attendance) ? parsed.hr.attendance : [],
         leaves: Array.isArray(parsed.hr?.leaves) ? parsed.hr.leaves : [],
@@ -3200,7 +3400,7 @@ function saveDB(targetDb = db, opts = {}) {
     if (targetDb) {
       try { auditDiff(targetDb); } catch (e) {}
       stampBranch(targetDb);
-      localStorage.setItem(DB_KEY, JSON.stringify(targetDb));
+      localStorage.setItem(DB_KEY, JSON.stringify(dbPersist(targetDb)));
       if (targetDb === db) { try { cloudMarkDirty(); } catch (e) {} }
     }
     persistDraftToStorage(true);
@@ -3225,7 +3425,7 @@ async function exportFullBackup() {
   const jsonText = JSON.stringify({
     app: 'Misk_POS_v28',
     exportedAt: new Date().toISOString(),
-    data: db
+    data: dbPersist(db)
   }, null, 2);
 
   try {
@@ -3292,7 +3492,7 @@ function importFullBackup(event) {
       logAudit('استعادة نسخة احتياطية', `أصناف ${db.inventory.length} | فواتير بيع ${db.sales.length}`);
       clearTimeout(autoSaveTimer);
       isRestoringDraft = true;
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      localStorage.setItem(DB_KEY, JSON.stringify(dbPersist(db)));
       localStorage.removeItem(DRAFT_KEY);
       hasUnsavedChanges = false;
       skipUnloadPrompt = true;
@@ -3424,7 +3624,7 @@ document.addEventListener('visibilitychange', () => {
 
 let db = loadDB();
 _auditPrev = auditSnapshot(db);
-try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+try { localStorage.setItem(DB_KEY, JSON.stringify(dbPersist(db))); } catch (e) {}
 let sessionUser = null;
 let shiftStartStr = '';
 let posCart = [];
@@ -3587,6 +3787,7 @@ async function loginUser() {
 
   errEl.style.display = 'none';
   sessionUser = found;
+  try { applyBranchView(db, userBranch(found)); _auditPrev = auditSnapshot(db); } catch (e) { console.error(e); }
   document.getElementById('loginPassword').value = '';
   logAudit('تسجيل دخول', '');
   const now = new Date();
@@ -3627,6 +3828,7 @@ function logoutUser() {
     saveDB(db, { silentToast: true, fromAuto: true });
   }
   sessionUser = null;
+  try { applyBranchView(db, MAIN_BRANCH_ID); _auditPrev = auditSnapshot(db); updateBranchUI(); } catch (e) {}
   try { applyBrandUI(); } catch (e) {}
   posCart = [];
   purLines = [];
@@ -3661,7 +3863,7 @@ function applyRoleVisibility() {
   if (moreWrap) moreWrap.style.display = (isOwner || can2('gen_backup') || can2('gen_sync')) ? 'inline-block' : 'none';
   const hrPayBtn = document.querySelector('#hrTabs [data-hr="payroll"]'); if (hrPayBtn) hrPayBtn.style.display = hrPay() ? '' : 'none';
   const hrAdvBtn = document.querySelector('#hrTabs [data-hr="adv"]'); if (hrAdvBtn) hrAdvBtn.style.display = (hrAdv() || hrPay()) ? '' : 'none';
-  try { updateReqBadge(); enhanceSearchInputs(); } catch (e) {}
+  try { updateReqBadge(); enhanceSearchInputs(); updateBranchUI(); } catch (e) {}
   document.querySelectorAll('.admin-only-col').forEach(el => {
     el.style.display = isOwner ? '' : 'none';
   });
@@ -5916,7 +6118,7 @@ function recalcPurTotal() {
   return net;
 }
 
-function userCode(u) { return (u && u.code) || 'X'; }
+function userCode(u) { return brCodePrefix() + ((u && u.code) || 'X'); }
 function nextSeqForPrefix(list, prefix) {
   let mx = 0;
   (list || []).forEach(r => {
@@ -8435,6 +8637,7 @@ function renderUsersModalFull() {
         <div class="field"><label>${u ? 'كلمة مرور جديدة (اتركها فاضية للإبقاء)' : 'كلمة المرور *'}</label><input type="password" id="uPass" autocomplete="new-password"></div>
         ${M ? `<div class="field"><label>المستوى</label><select id="uRole" onchange="usersRoleChanged()"><option value="cashier" ${(u && u.role === 'cashier') || !u ? 'selected' : ''}>حساب عادي (حسب الصلاحيات)</option><option value="admin" ${u && u.role === 'admin' ? 'selected' : ''}>أدمن (كل الصلاحيات ما عدا إدارة الماسترز/الأدمنز والفروع)</option><option value="owner" ${u && u.role === 'owner' ? 'selected' : ''}>ماستر (تحكم كامل)</option></select></div>` : '<input type="hidden" id="uRole" value="cashier">'}
         <div class="field"><label>كود الفواتير (حرف أو اتنين)</label><input id="uCode" maxlength="3" value="${invEsc(u ? u.code : '')}" placeholder="تلقائي" style="text-transform:uppercase;"></div>
+        ${M && brHasMany() ? `<div class="field"><label>الفرع</label><select id="uBranch">${brList().map(b => `<option value="${b.id}" ${(u ? userBranch(u) : MAIN_BRANCH_ID) === b.id ? 'selected' : ''}>${invEsc(b.name)}</option>`).join('')}</select></div>` : ''}
         <div class="field"><label>أقصى خصم (%)</label><input type="number" id="uMaxDisc" min="0" max="100" value="${u ? (u.maxDiscount || 0) : 10}"></div>
         <div class="field"><label>صلاحية الباسورد (يوم، 0 = بدون انتهاء)</label><input type="number" id="uExpiry" min="0" value="${u ? (u.passExpiryDays == null ? 90 : u.passExpiryDays) : 90}" ${isOwnerRole ? 'disabled' : ''}></div>
       </div>
@@ -8468,6 +8671,7 @@ function saveUser() {
   const maxDiscount = Math.min(100, Math.max(0, parseFloat(document.getElementById('uMaxDisc').value) || 0));
   const code = document.getElementById('uCode').value.trim().toUpperCase();
   const expiry = Math.max(0, parseInt(document.getElementById('uExpiry').value, 10) || 0);
+  const brSel = document.getElementById('uBranch'); const branchId = brSel ? brSel.value : undefined;
   const frozen = document.getElementById('uFrozen').checked, must = document.getElementById('uMust').checked;
   const perms = {};
   PERM_KEYS.forEach(k => { const c = document.querySelector(`.permChk[data-k="${k}"]`); perms[k] = role !== 'cashier' ? true : !!(c && c.checked); });
@@ -8480,6 +8684,7 @@ function saveUser() {
     if (u.role === 'owner' && role !== 'owner' && db.users.filter(x => x.role === 'owner').length <= 1) return showToast('لازم يفضل مالك واحد على الأقل.');
     u.name = name;
     if (pass) { if (pass.length < 4) return showToast('كلمة المرور قصيرة جداً.'); setUserPassword(u, pass); u.passChangedAt = new Date().toISOString(); u.mustChangePass = !(sessionUser && sessionUser.id === u.id); }
+    if (branchId !== undefined) u.branchId = branchId;
     u.role = role; u.maxDiscount = maxDiscount; u.perms = perms; u.frozen = frozen;
     if (code) u.code = code;
     u.passExpiryDays = role !== 'cashier' ? 0 : expiry;
@@ -8490,6 +8695,7 @@ function saveUser() {
     const newId = 'u_' + Date.now();
     const nu = { id: newId, name, role, maxDiscount, perms, frozen, mustChangePass: true, passChangedAt: new Date().toISOString(), passExpiryDays: role !== 'cashier' ? 0 : expiry };
     if (code) nu.code = code;
+    nu.branchId = branchId !== undefined ? branchId : (isMaster(sessionUser) ? MAIN_BRANCH_ID : userBranch(sessionUser));
     setUserPassword(nu, pass);
     db.users.push(nu); ensureUserCodes(db);
     logAudit('إضافة مستخدم', name);
