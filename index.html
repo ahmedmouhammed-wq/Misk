@@ -3162,7 +3162,7 @@ function brList() { return (db.branches || []).filter(b => b); }
 function brById(id) { return brList().find(b => b.id === id); }
 function brName(id) { const b = brById(id); return b ? b.name : id; }
 function brHasMany() { return brList().length > 1; }
-function brCodePrefix() { const b = brById(curBranchId); return (curBranchId !== MAIN_BRANCH_ID && b && b.code) ? String(b.code).toUpperCase() : ''; }
+function brCodePrefix() { const b = brById(curBranchId); return (b && b.code) ? String(b.code).toUpperCase() : ''; }
 
 // يرجع نسخة قابلة للحفظ (الفرع الرئيسي في المفاتيح العادية + باقي الفروع في branchStore)
 function dbPersist(d) {
@@ -3198,7 +3198,9 @@ function getBranchBag(id) {
   return (db.branchStore[id] = Object.assign(emptyBag(), db.branchStore[id] || {}));
 }
 function brVisibleFor(u) { return brList().filter(b => isTop(u) || b.id === (u && u.branchId || MAIN_BRANCH_ID) || b.shareStock); }
-function userBranch(u) { const id = u && u.branchId; return (id && brById(id)) ? id : MAIN_BRANCH_ID; }
+function primaryBranchId() { const b = brList().find(x => x.primary); return b ? b.id : MAIN_BRANCH_ID; }
+function userBranch(u) { const id = u && u.branchId; return (id && brById(id)) ? id : primaryBranchId(); }
+function brSetPrimary(id) { if (!isMaster(sessionUser)) return; brList().forEach(b => { b.primary = (b.id === id); }); logAudit('تغيير الفرع الرئيسي', brName(id)); saveDB(db, { silentToast: true, fromAuto: true }); renderBranchMgr(); updateBranchUI(); }
 
 function switchBranch(id) {
   if (!sessionUser || !isTop(sessionUser)) return;
@@ -3212,6 +3214,8 @@ function switchBranch(id) {
 }
 function updateBranchUI() {
   const sel = document.getElementById('topBranchSel'); if (!sel) return;
+  document.querySelectorAll('.br-master').forEach(e => { e.style.display = (sessionUser && isMaster(sessionUser)) ? '' : 'none'; });
+  document.querySelectorAll('.br-only').forEach(e => { e.style.display = (sessionUser && brHasMany()) ? '' : 'none'; });
   const many = brHasMany() && !!sessionUser;
   sel.style.display = many ? '' : 'none';
   if (!many) return;
@@ -3238,9 +3242,10 @@ function renderBranchMgr() {
     return { sales, profit, n: s30.length, stock, cash, items: (bag.inventory || []).length };
   };
   document.getElementById('branchBody').innerHTML = `
-    <div class="table-wrap"><table data-nosort><thead><tr><th>الفرع</th><th>كود الفواتير</th><th>أصناف</th><th>مبيعات 30 يوم</th><th>ربح 30 يوم</th><th>قيمة المخزون (تكلفة)</th><th>صافي حركة الخزائن</th><th>إظهار أرصدة بضاعته للمستخدمين</th><th></th></tr></thead><tbody>
-    ${brList().map(b => { const s = sum(b); return `<tr><td><strong>${invEsc(b.name)}</strong>${b.id === MAIN_BRANCH_ID ? ' <span class="tag tag-info">رئيسي</span>' : ''}</td>
-      <td>${b.id === MAIN_BRANCH_ID ? '—' : `<input value="${invEsc(b.code || '')}" maxlength="3" style="width:60px; padding:4px;" onchange="brSetCode('${b.id}', this.value)">`}</td>
+    <div class="table-wrap"><table data-nosort><thead><tr><th>الفرع</th><th>رئيسي؟</th><th>كود الفواتير</th><th>أصناف</th><th>مبيعات 30 يوم</th><th>ربح 30 يوم</th><th>قيمة المخزون (تكلفة)</th><th>صافي حركة الخزائن</th><th>إظهار أرصدة بضاعته للمستخدمين</th><th></th></tr></thead><tbody>
+    ${brList().map(b => { const s = sum(b); return `<tr><td><strong>${invEsc(b.name)}</strong>${b.id === primaryBranchId() ? ' <span class="tag tag-info">رئيسي</span>' : ''}</td>
+      <td><label><input type="radio" name="brPrimary" ${b.id === primaryBranchId() ? 'checked' : ''} onchange="brSetPrimary('${b.id}')"> رئيسي</label></td>
+      <td><input value="${invEsc(b.code || '')}" maxlength="3" placeholder="فاضي" style="width:70px; padding:4px;" onchange="brSetCode('${b.id}', this.value)"></td>
       <td>${s.items}</td><td>${fmtMoney(s.sales)} (${s.n})</td><td>${fmtMoney(s.profit)}</td><td>${fmtMoney(s.stock)}</td><td>${fmtMoney(s.cash)}</td>
       <td><label><input type="checkbox" ${b.shareStock ? 'checked' : ''} onchange="brToggleShare('${b.id}', this.checked)"> ${b.shareStock ? 'ظاهرة' : 'مخفية'}</label></td>
       <td style="white-space:nowrap;"><button class="btn btn-soft btn-sm" onclick="brRename('${b.id}')">تسمية</button>${b.id !== MAIN_BRANCH_ID ? `<button class="btn btn-bad btn-sm" onclick="brDelete('${b.id}')">حذف</button>` : ''}</td></tr>`; }).join('')}
@@ -3248,6 +3253,8 @@ function renderBranchMgr() {
     <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;"><input id="brNewName" placeholder="اسم فرع جديد" style="max-width:240px;"><input id="brNewCode" placeholder="كود (مثال: B)" maxlength="3" style="max-width:110px;"><button class="btn btn-brand btn-sm" onclick="brAdd()">➕ إضافة فرع</button></div>
     <p style="font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.8;">• كل فرع له مخزون وخزائن وفواتير بيع وشراء وجرد ومرتجعات منفصلة. العملاء والموردين والتركيبات وشؤون العاملين مشتركة.<br>
     • "إظهار الأرصدة": لو متفعّلة، المستخدمين في الفروع التانية يقدروا يبحثوا ويشوفوا <strong>كميات</strong> أصناف الفرع ده فقط (من غير أسعار ولا خزائن ولا أدراج).<br>
+    • كود الفواتير: يتحط قبل رقم الفاتورة (مثلاً B ثم M-0001 تبقى BM-0001). الفرع الرئيسي ممكن يفضل فاضي أو تكتب له كود. التغيير بيأثر على الفواتير الجديدة بس، والقديمة زي ما هي.<br>
+    • "رئيسي؟": علّم الفرع اللي عايزه يتسمّى رئيسي (واحد بس). ده الفرع الافتراضي للمستخدمين الجدد، وتقدر تغيّره في أي وقت.<br>
     • تحدد فرع كل مستخدم من إدارة المستخدمين. الماستر والأدمن يقدروا يبدّلوا بين الفروع من الشريط العلوي.</p>`;
 }
 function brAdd() {
@@ -8643,7 +8650,7 @@ function renderUsersModalFull() {
         <div class="field"><label>${u ? 'كلمة مرور جديدة (اتركها فاضية للإبقاء)' : 'كلمة المرور *'}</label><input type="password" id="uPass" autocomplete="new-password"></div>
         ${M ? `<div class="field"><label>المستوى</label><select id="uRole" onchange="usersRoleChanged()"><option value="cashier" ${(u && u.role === 'cashier') || !u ? 'selected' : ''}>حساب عادي (حسب الصلاحيات)</option><option value="admin" ${u && u.role === 'admin' ? 'selected' : ''}>أدمن (كل الصلاحيات ما عدا إدارة الماسترز/الأدمنز والفروع)</option><option value="owner" ${u && u.role === 'owner' ? 'selected' : ''}>ماستر (تحكم كامل)</option></select></div>` : '<input type="hidden" id="uRole" value="cashier">'}
         <div class="field"><label>كود الفواتير (حرف أو اتنين)</label><input id="uCode" maxlength="3" value="${invEsc(u ? u.code : '')}" placeholder="تلقائي" style="text-transform:uppercase;"></div>
-        ${M && brHasMany() ? `<div class="field"><label>الفرع</label><select id="uBranch">${brList().map(b => `<option value="${b.id}" ${(u ? userBranch(u) : MAIN_BRANCH_ID) === b.id ? 'selected' : ''}>${invEsc(b.name)}</option>`).join('')}</select></div>` : ''}
+        ${M && brHasMany() ? `<div class="field"><label>الفرع</label><select id="uBranch">${brList().map(b => `<option value="${b.id}" ${(u ? userBranch(u) : primaryBranchId()) === b.id ? 'selected' : ''}>${invEsc(b.name)}</option>`).join('')}</select></div>` : ''}
         <div class="field"><label>أقصى خصم (%)</label><input type="number" id="uMaxDisc" min="0" max="100" value="${u ? (u.maxDiscount || 0) : 10}"></div>
         <div class="field"><label>صلاحية الباسورد (يوم، 0 = بدون انتهاء)</label><input type="number" id="uExpiry" min="0" value="${u ? (u.passExpiryDays == null ? 90 : u.passExpiryDays) : 90}" ${isOwnerRole ? 'disabled' : ''}></div>
       </div>
@@ -8701,7 +8708,7 @@ function saveUser() {
     const newId = 'u_' + Date.now();
     const nu = { id: newId, name, role, maxDiscount, perms, frozen, mustChangePass: true, passChangedAt: new Date().toISOString(), passExpiryDays: role !== 'cashier' ? 0 : expiry };
     if (code) nu.code = code;
-    nu.branchId = branchId !== undefined ? branchId : (isMaster(sessionUser) ? MAIN_BRANCH_ID : userBranch(sessionUser));
+    nu.branchId = branchId !== undefined ? branchId : (isMaster(sessionUser) ? primaryBranchId() : userBranch(sessionUser));
     setUserPassword(nu, pass);
     db.users.push(nu); ensureUserCodes(db);
     logAudit('إضافة مستخدم', name);
