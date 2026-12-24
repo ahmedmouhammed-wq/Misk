@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مِسك">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>مِسك — نظام العطور v16</title>
@@ -711,13 +717,6 @@
   tr.st-counted { background:rgba(22,163,74,.07); }
   tr.st-hasdiff { background:rgba(185,28,28,.08); }
 </style>
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0f3d2e">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="مِسك">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
 </head>
 <body>
 
@@ -885,6 +884,12 @@
               <input type="hidden" id="posRecipeSelect" value="">
               <div class="pos-filter-menu ss-menu"></div>
             </div>
+            <div id="posTplBox" class="field pos-search-wrap" data-kind="oil" data-pick="posTplOil" style="display:none;">
+              <label>🛢️ الزيت / العطر (اكتب للبحث)</label>
+              <input type="text" class="ss-input" id="posTplOilSearch" placeholder="اختار الزيت اللي هيتعبّى..." autocomplete="off">
+              <input type="hidden" id="posTplOil" value="">
+              <div class="pos-filter-menu ss-menu"></div>
+            </div>
             <div class="form-row">
               <div class="field">
                 <label>عدد الزجاجات</label>
@@ -958,6 +963,15 @@
             <span>إجمالي الأصناف قبل الخصم: <strong id="posSubTotalDisplay">0.00 ج.م</strong></span>
             <span id="posMaxDiscHint">الحد الأقصى للخصم: —</span>
           </div>
+          </details>
+
+          <details class="mini-details" id="posOldDetails">
+          <summary>🗓️ فاتورة بتاريخ قديم / قبل الجرد</summary>
+          <div class="form-row" style="margin:10px 0;">
+            <div class="field" style="margin-bottom:0;"><label>تاريخ الفاتورة (سيبه فاضي = دلوقتي)</label><input type="date" id="posInvDate"></div>
+            <div class="field" style="margin-bottom:0;"><label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="posOldInv" onchange="onPosOldToggle()"> فاتورة قديمة — بدون خصم من المخزون وبدون فحص الرصيد</label></div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">استخدمها للفواتير اللي قبل الجرد: الرصيد الحالي معمول له جرد فمش هيتخصم تاني، والفاتورة تتسجل في المبيعات والأرباح والخزينة بالتاريخ اللي تكتبه حتى لو رصيد الصنف صفر.</div>
           </details>
 
           <div style="display:flex; justify-content:space-between; align-items:center; background:var(--surface-2); border:1px solid var(--line); padding:12px 14px; border-radius:10px; margin-bottom:12px;">
@@ -1867,6 +1881,14 @@
         <div class="field"><label>اسم التركيبة</label><input type="text" id="recipeName" placeholder="مثال: عود ملكي 50 مل"></div>
         <div class="field"><label>سعر البيع للزجاجة (ج.م)</label><input type="number" id="recipePrice" min="0" step="0.5"></div>
         <div class="field"><label>ملاحظات</label><input type="text" id="recipeNotes" placeholder="اختياري"></div>
+      </div>
+      <div style="border:1px dashed var(--gold); border-radius:10px; padding:8px 10px; margin:6px 0;">
+        <label style="display:flex; gap:8px; align-items:center; font-weight:800; cursor:pointer;"><input type="checkbox" id="recipeIsTpl" onchange="onRecipeTplToggle()"> 🧩 قالب (حجم + تركيز) — الزيت يتحدد وقت البيع، فمش لازم أسجّل تركيبة لكل عطر</label>
+        <div id="recipeTplBox" style="display:none; margin-top:8px;" class="form-row">
+          <div class="field"><label>كمية الزيت في الزجاجة (جرام)</label><input type="number" id="recipeOilQty" min="0" step="0.5" oninput="updateRecipeCostLine()"></div>
+          <div class="field"><label>طريقة السعر</label><select id="recipePriceMode" onchange="onRecipeTplToggle()"><option value="fixed">سعر ثابت للزجاجة</option><option value="perGram">سعر جرام الزيت × الكمية + إضافة ثابتة</option></select></div>
+        </div>
+        <div id="recipeTplHint" style="display:none; font-size:12px; color:var(--muted);">المكونات تحت = الكحول والزجاجة والعلبة بس (من غير الزيت). مثال: قالب "30 مل عادي": زيت 9 جم + كحول 21 مل + زجاجة + علبة.</div>
       </div>
       <div style="font-weight:700; margin:6px 0;">المكونات (كمية الزجاجة الواحدة)</div>
       <div id="recipeLinesBox"></div>
@@ -5637,10 +5659,18 @@ function receiptBody(sale, cfg) {
   const rc = cfg.receipt, sh = cfg.shop, s = rc.show, tpl = rc.template, roll = prPaperGeom(rc).type === 'roll';
   const fs = Number(rc.fontSize) || 12, brand = db.brand || {};
   const logo = (s.logo && brand.logo && tpl !== 'compact') ? `<img src="${brand.logo}" style="width:${Number(rc.logoSize) || 46}px;height:${Number(rc.logoSize) || 46}px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px;border:1px solid #000;">` : '';
-  const items = (sale.items || []).map(i => {
+  // مكونات التركيبة (كحول/زجاجة/زيت...) تظهر للعميل سطر واحد باسم التركيبة بإجمالي سعرها
+  const items = [], rgroups = {};
+  (sale.items || []).forEach(i => {
     const qty = Number(i.qty || 0), price = Number(i.price != null ? i.price : (qty ? i.total / qty : 0)), tot = Number(i.total != null ? i.total : qty * price);
+    if (i.recipeGroup) {
+      let g = rgroups[i.recipeGroup];
+      if (!g) { g = rgroups[i.recipeGroup] = { name: i.recipeName || String(i.name).replace(/^🧪\s*/, '').split(' ← ')[0], qty: Number(i.recipeUnits || 1), price: 0, tot: 0, code: '' }; items.push(g); }
+      g.tot += tot; g.price = g.qty ? g.tot / g.qty : g.tot;
+      return;
+    }
     const inv = s.code ? (db.inventory || []).find(x => x.id === i.itemId) : null;
-    return { name: i.name, qty, price, tot, code: inv ? (inv.code || '') : '' };
+    items.push({ name: i.name, qty, price, tot, code: inv ? (inv.code || '') : '' });
   });
   const sub = items.reduce((a, i) => a + i.tot, 0), disc = Number(sale.discountAmount || 0), total = Number(sale.total != null ? sale.total : sub - disc);
   const meta = [];
@@ -5697,7 +5727,8 @@ function receiptDoc(sale, cfg) {
     .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:8px}table.grid{border:1px solid #000}table.grid th{background:#eee;border:1px solid #000;padding:5px}table.grid td{border:1px solid #999;padding:5px}
     .a4bot{display:flex;justify-content:space-between;align-items:flex-start;margin-top:12px}.a4bot .tot{width:45%;border:1px solid #000;padding:6px}` : ''}`;
   const pageRule = g.type === 'roll' ? '' : `@page{size:${g.size};margin:10mm}`;
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div></body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div>  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div><script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+</body></html>`;
 }
 
 /* --- الملصقات --- */
@@ -7114,20 +7145,46 @@ function renderPosRecipeSelect() {
   onPosRecipeChange();
 }
 
+function tplOilOf() { return db.inventory.find(i => String(i.id) === document.getElementById('posTplOil').value); }
+function tplEffective(rec) {
+  if (!rec.isTemplate) return { id: rec.id, name: rec.name, price: Number(rec.price || 0), lines: rec.lines || [] };
+  const oil = tplOilOf(); if (!oil) return null;
+  const extras = (rec.lines || []).filter(l => l.itemId !== oil.id);
+  const merged = (rec.lines || []).filter(l => l.itemId === oil.id).reduce((a, l) => a + Number(l.qty || 0), 0);
+  const lines = [{ itemId: oil.id, qty: Number(rec.oilQty || 0) + merged }].concat(extras);
+  let price = Number(rec.price || 0);
+  if (rec.priceMode === 'perGram') price = Math.ceil((Number(oil.price || 0) * Number(rec.oilQty || 0) + price) * 2) / 2;
+  return { id: rec.id, name: `${oil.name} — ${rec.name}`, price, lines, oil };
+}
 function onPosRecipeChange() {
   const sel = document.getElementById('posRecipeSelect');
   const info = document.getElementById('posRecipeInfo');
   const priceInp = document.getElementById('posRecipePrice');
+  const box = document.getElementById('posTplBox');
   if (!sel || !info) return;
   const rec = (db.recipes || []).find(r => String(r.id) === sel.value);
+  if (box) box.style.display = rec && rec.isTemplate ? '' : 'none';
   if (!rec) { info.textContent = ''; priceInp.value = ''; return; }
+  if (rec.isTemplate) {
+    const eff = tplEffective(rec);
+    if (!eff) { info.textContent = '🧩 قالب — اختار الزيت الأول وهيتحسب السعر والتكلفة.'; priceInp.value = ''; return; }
+    const cost = recipeCost({ lines: eff.lines });
+    let mx = Infinity; eff.lines.forEach(l => { const inv = db.inventory.find(i => i.id === l.itemId); mx = Math.min(mx, inv && l.qty > 0 ? Math.floor(Number(inv.qty || 0) / l.qty) : 0); });
+    priceInp.value = eff.price;
+    info.textContent = `متاح تركيبه: ${mx === Infinity ? 0 : mx} زجاجة | السعر المقترح: ${eff.price.toFixed(2)} ج.م | التكلفة: ${cost.toFixed(2)} ج.م`;
+    return;
+  }
   priceInp.value = rec.price;
   info.textContent = `متاح تركيبه: ${recipeMaxUnits(rec)} زجاجة | السعر الافتراضي: ${Number(rec.price).toFixed(2)} ج.م`;
 }
 
+function posIsOld() { const c = document.getElementById('posOldInv'); return !!(c && c.checked); }
+function onPosOldToggle() { if (posIsOld() && !document.getElementById('posInvDate').value) showToast('اكتب تاريخ الفاتورة القديمة في الخانة اللي جنبها.'); }
 function addPosRecipe() {
-  const rec = (db.recipes || []).find(r => String(r.id) === document.getElementById('posRecipeSelect').value);
-  if (!rec) return showToast('اختر تركيبة أولاً.');
+  const rec0 = (db.recipes || []).find(r => String(r.id) === document.getElementById('posRecipeSelect').value);
+  if (!rec0) return showToast('اختر تركيبة أولاً.');
+  if (rec0.isTemplate && !tplOilOf()) { document.getElementById('posTplOilSearch').focus(); return showToast('اختار الزيت اللي هيتعبّى الأول.'); }
+  const rec = tplEffective(rec0);
   const units = parseFloat(document.getElementById('posRecipeQty').value);
   if (isNaN(units) || units <= 0) return showToast('أدخل عدد زجاجات صحيح.');
   const priceVal = parseFloat(document.getElementById('posRecipePrice').value);
@@ -7145,7 +7202,7 @@ function addPosRecipe() {
     if (!inv) return showToast('التركيبة فيها صنف محذوف من المخزون. عدّلها أولاً.');
     const need = parseFloat((Number(l.qty) * units).toFixed(3));
     const inCart = posCart.filter(x => x.itemId === inv.id).reduce((a, x) => a + x.qty, 0);
-    if (inCart + need > inv.qty) {
+    if (!posIsOld() && inCart + need > inv.qty) {
       return showToast(`رصيد غير كافٍ: ${inv.name} (المتاح ${parseFloat((inv.qty - inCart).toFixed(3))} ${inv.unit}، المطلوب ${need}).`);
     }
     comps.push({ inv, need });
@@ -7173,7 +7230,7 @@ function addPosRecipe() {
       cost: Number(c.inv.cost || 0),
       total: lineTotal,
       returnedQty: 0,
-      recipeId: rec.id,
+      recipeId: rec0.id,
       recipeName: rec.name,
       recipeGroup: group,
       recipeUnits: units,
@@ -7182,8 +7239,8 @@ function addPosRecipe() {
   });
 
   document.getElementById('posRecipeQty').value = '1';
-  document.getElementById('posRecipeSelect').value = '';
-  document.getElementById('posRecipeSearch').value = '';
+  document.getElementById('posTplOil').value = ''; document.getElementById('posTplOilSearch').value = '';
+  if (!rec0.isTemplate) { document.getElementById('posRecipeSelect').value = ''; document.getElementById('posRecipeSearch').value = ''; }
   onPosRecipeChange();
   renderPosCart();
   markDirtyAndScheduleAutoSave(true);
@@ -7203,7 +7260,8 @@ function resetRecipeForm() {
   document.getElementById('recipePrice').value = '';
   document.getElementById('recipeNotes').value = '';
   document.getElementById('recipeFormTitle').textContent = 'تركيبة جديدة';
-  renderRecipeDraft();
+  document.getElementById('recipeIsTpl').checked = false; document.getElementById('recipeOilQty').value = ''; document.getElementById('recipePriceMode').value = 'fixed';
+  renderRecipeDraft(); onRecipeTplToggle();
 }
 
 function addRecipeLine() { recipeDraftLines.push({ itemId: '', qty: '' }); renderRecipeDraft(); }
@@ -7237,7 +7295,20 @@ function draftRecipeCost() {
   }, 0));
 }
 
+function onRecipeTplToggle() {
+  const on = document.getElementById('recipeIsTpl').checked;
+  document.getElementById('recipeTplBox').style.display = on ? '' : 'none';
+  document.getElementById('recipeTplHint').style.display = on ? '' : 'none';
+  const pm = document.getElementById('recipePriceMode').value;
+  document.querySelector('#recipePrice').closest('.field').querySelector('label').textContent = on && pm === 'perGram' ? 'الإضافة الثابتة فوق سعر الزيت (ج.م)' : 'سعر البيع للزجاجة (ج.م)';
+  updateRecipeCostLine();
+}
 function updateRecipeCostLine() {
+  if (document.getElementById('recipeIsTpl')?.checked) {
+    const cost = draftRecipeCost();
+    document.getElementById('recipeCostLine').textContent = `تكلفة المكونات (من غير الزيت): ${fmtMoney(cost)} + تكلفة الزيت حسب الصنف اللي هتختاره وقت البيع.`;
+    return;
+  }
   const cost = draftRecipeCost();
   const price = parseFloat(document.getElementById('recipePrice').value) || 0;
   const margin = price > 0 ? (((price - cost) / price) * 100).toFixed(1) : '—';
@@ -7258,7 +7329,11 @@ function saveRecipe() {
   const price = parseFloat(document.getElementById('recipePrice').value);
   const notes = document.getElementById('recipeNotes').value.trim();
   if (!name) return showToast('أدخل اسم التركيبة.');
-  if (isNaN(price) || price <= 0) return showToast('أدخل سعر بيع صحيح.');
+  const isTpl = document.getElementById('recipeIsTpl').checked;
+  const oilQty = parseFloat(document.getElementById('recipeOilQty').value);
+  const priceMode = document.getElementById('recipePriceMode').value;
+  if (isTpl && (isNaN(oilQty) || oilQty <= 0)) return showToast('اكتب كمية الزيت بالجرام للقالب.');
+  if (isNaN(price) || price < 0 || (price === 0 && !(isTpl && priceMode === 'perGram'))) return showToast('أدخل سعر بيع صحيح.');
   const lines = [];
   const seen = new Set();
   for (const l of recipeDraftLines) {
@@ -7269,14 +7344,14 @@ function saveRecipe() {
     seen.add(l.itemId);
     lines.push({ itemId: l.itemId, qty: q });
   }
-  if (!lines.length) return showToast('أضف مكوّناً واحداً على الأقل.');
+  if (!lines.length && !isTpl) return showToast('أضف مكوّناً واحداً على الأقل.');
   if ((db.recipes || []).some(r => r.name === name && r.id !== editingRecipeId)) return showToast('يوجد تركيبة بنفس الاسم.');
 
   if (editingRecipeId) {
     const r = db.recipes.find(x => x.id === editingRecipeId);
-    if (r) { r.name = name; r.price = price; r.notes = notes; r.lines = lines; }
+    if (r) { r.name = name; r.price = price; r.notes = notes; r.lines = lines; r.isTemplate = isTpl; r.oilQty = isTpl ? oilQty : undefined; r.priceMode = isTpl ? priceMode : undefined; }
   } else {
-    db.recipes.push({ id: Date.now(), name, price, notes, lines });
+    db.recipes.push({ id: Date.now(), name, price, notes, lines, isTemplate: isTpl || undefined, oilQty: isTpl ? oilQty : undefined, priceMode: isTpl ? priceMode : undefined });
   }
   saveDB(db, { silentToast: true, fromAuto: true });
   resetRecipeForm();
@@ -7294,7 +7369,8 @@ function editRecipe(id) {
   document.getElementById('recipePrice').value = r.price;
   document.getElementById('recipeNotes').value = r.notes || '';
   document.getElementById('recipeFormTitle').textContent = 'تعديل تركيبة: ' + r.name;
-  renderRecipeDraft();
+  document.getElementById('recipeIsTpl').checked = !!r.isTemplate; document.getElementById('recipeOilQty').value = r.oilQty || ''; document.getElementById('recipePriceMode').value = r.priceMode || 'fixed';
+  renderRecipeDraft(); onRecipeTplToggle();
 }
 
 function deleteRecipe(id) {
@@ -7316,7 +7392,7 @@ function renderRecipesTable() {
   }
   tbody.innerHTML = db.recipes.map(r => {
     const cost = recipeCost(r);
-    const margin = r.price > 0 ? (((r.price - cost) / r.price) * 100).toFixed(1) : '0.0';
+    const margin = (r.price > 0 && !r.isTemplate) ? (((r.price - cost) / r.price) * 100).toFixed(1) : '—';
     const comps = r.lines.map(l => {
       const inv = db.inventory.find(i => i.id === l.itemId);
       return inv ? `${inv.name} ${l.qty}${inv.unit === 'جرام' ? ' جم' : ''}` : '<span style="color:var(--bad);">صنف محذوف</span>';
@@ -7329,12 +7405,12 @@ function renderRecipesTable() {
       }
     }));
     return `<tr>
-      <td><strong>${r.name}</strong>${r.notes ? `<br><small style="color:var(--muted);">${r.notes}</small>` : ''}</td>
+      <td><strong>${r.isTemplate ? '🧩 ' : ''}${r.name}</strong>${r.isTemplate ? `<br><small style="color:var(--brand);">قالب: زيت ${r.oilQty} جم + المكونات</small>` : ''}${r.notes ? `<br><small style="color:var(--muted);">${r.notes}</small>` : ''}</td>
       <td style="font-size:12px;">${comps}</td>
       <td>${fmtMoney(cost)}</td>
-      <td><strong>${fmtMoney(r.price)}</strong></td>
+      <td><strong>${r.isTemplate && r.priceMode === 'perGram' ? 'سعر الزيت + ' + fmtMoney(r.price) : fmtMoney(r.price)}</strong></td>
       <td style="color:${Number(margin) >= 30 ? 'var(--ok)' : 'var(--warn)'}; font-weight:700;">${margin}%</td>
-      <td>${recipeMaxUnits(r)}</td>
+      <td>${r.isTemplate ? '—' : recipeMaxUnits(r)}</td>
       <td>${units} / ${fmtMoney(profit)}</td>
       <td><button class="btn btn-soft btn-sm" onclick="editRecipe(${r.id})">تعديل</button> <button class="btn btn-bad btn-sm" onclick="deleteRecipe(${r.id})">حذف</button></td>
     </tr>`;
@@ -7348,19 +7424,21 @@ const ssNorm = t => String(t || '').toLowerCase()
 
 function ssLabel(kind, x) {
   return kind === 'recipe'
-    ? `${x.name} — ${Number(x.price || 0).toFixed(2)} ج`
+    ? (x.isTemplate ? `🧩 ${x.name} — قالب` : `${x.name} — ${Number(x.price || 0).toFixed(2)} ج`)
     : `${x.name} (${x.unit}) — ${x.code || ''}`;
 }
 
 function ssOptions(kind) {
   if (kind === 'recipe') {
-    return (db.recipes || []).map(r => ({ value: String(r.id), label: ssLabel('recipe', r), sub: `متاح ${recipeMaxUnits(r)}`, hay: ssNorm(r.name + ' ' + (r.notes || '')) }));
+    return (db.recipes || []).map(r => ({ value: String(r.id), label: ssLabel('recipe', r), sub: r.isTemplate ? 'اختار الزيت' : `متاح ${recipeMaxUnits(r)}`, hay: ssNorm(r.name + ' ' + (r.notes || '')) }));
   }
-  return db.inventory.map(i => ({ value: String(i.id), label: ssLabel('item', i), sub: `رصيد ${i.qty}`, hay: ssNorm(`${i.name} ${i.code || ''} ${i.barcode || ''} ${i.category || ''}`) }));
+  const src = kind === 'oil' ? (db.inventory.some(i => i.unit === 'جرام') ? db.inventory.filter(i => i.unit === 'جرام') : db.inventory) : db.inventory;
+  return src.map(i => ({ value: String(i.id), label: ssLabel('item', i), sub: `رصيد ${i.qty}`, hay: ssNorm(`${i.name} ${i.code || ''} ${i.barcode || ''} ${i.category || ''}`) }));
 }
 
 function ssSelectedValue(wrap) {
   if (wrap.dataset.pick === 'posRecipe') return document.getElementById('posRecipeSelect').value;
+  if (wrap.dataset.pick === 'posTplOil') return document.getElementById('posTplOil').value;
   if (wrap.dataset.pick === 'recipeLine') {
     const l = recipeDraftLines[Number(wrap.dataset.arg)];
     return l && l.itemId !== '' ? String(l.itemId) : '';
@@ -7405,6 +7483,11 @@ function ssPick(wrap, val) {
     document.getElementById('posRecipeSelect').value = val;
     ssRestoreText(wrap);
     onPosRecipeChange();
+  } else if (pick === 'posTplOil') {
+    document.getElementById('posTplOil').value = val;
+    ssRestoreText(wrap);
+    onPosRecipeChange();
+    document.getElementById('posRecipeQty').focus();
   } else if (pick === 'recipeLine') {
     const i = Number(wrap.dataset.arg);
     updateRecipeLine(i, 'itemId', val);
@@ -7534,8 +7617,11 @@ function onPosItemChange() {
 
   document.getElementById('posBarcode').value = item.barcode || item.code || '';
   qtyLbl.textContent = item.unit === 'جرام' ? 'عدد الجرامات' : 'الكمية (قطعة)';
-  priceInp.value = item.price;
-  line.textContent = `المتاح في المخزن: ${item.qty} ${item.unit} | السعر الافتراضي: ${item.price} ج.م`;
+  const zeroP = Number(item.price || 0) === 0;
+  priceInp.value = zeroP ? '' : item.price;
+  priceInp.placeholder = zeroP ? 'اكتب سعر البيع' : '';
+  line.textContent = zeroP ? `المتاح في المخزن: ${item.qty} ${item.unit} | ✍️ صنف سعره صفر — اكتب سعر البيع بنفسك` : `المتاح في المخزن: ${item.qty} ${item.unit} | السعر الافتراضي: ${item.price} ج.م`;
+  if (zeroP) setTimeout(() => { priceInp.focus(); }, 30);
 }
 
 function addPosItem() {
@@ -7549,10 +7635,11 @@ function addPosItem() {
   if (isNaN(qty) || qty <= 0) return showToast('أدخل كمية صحيحة أكبر من صفر.');
 
   const alreadyQty = posCart.filter(x => x.itemId === item.id).reduce((s, x) => s + x.qty, 0);
-  if (alreadyQty + qty > item.qty) {
+  if (!posIsOld() && alreadyQty + qty > item.qty) {
     return showToast(`الرصيد المتاح (${item.qty} ${item.unit}) لا يكفي لهذه الكمية.`);
   }
 
+  if (Number(item.price || 0) === 0 && isNaN(customPrice)) { const pi = document.getElementById('posPrice'); pi.focus(); return showToast('الصنف ده سعره صفر في المخزن — اكتب سعر البيع في خانة سعر الوحدة (اكتب 0 لو هدية).'); }
   let unitPrice = isNaN(customPrice) ? item.price : customPrice;
   if (unitPrice < item.price && !isTop(sessionUser)) {
     const discPct = ((item.price - unitPrice) / item.price) * 100;
@@ -7757,13 +7844,18 @@ function checkoutSale() {
     return showToast(`تجاوزت أقصى نسبة خصم مسموحة لصلاحيتك (${maxPct}%).`);
   }
 
+  const old = posIsOld();
+  const dStr = (document.getElementById('posInvDate') || {}).value || '';
+  let saleDt = new Date();
+  if (dStr) { saleDt = new Date(dStr + 'T12:00'); if (isNaN(saleDt.getTime())) return showToast('تاريخ الفاتورة غير صالح.'); }
+  if (old && !dStr) return showToast('اكتب تاريخ الفاتورة القديمة.');
   for (const row of posCart) {
     const inv = db.inventory.find(i => i.id === row.itemId);
-    if (!inv || inv.qty < row.qty) {
+    if (!inv || (!old && inv.qty < row.qty)) {
       return showToast(`رصيد غير كافٍ للصنف: ${row.name}`);
     }
   }
-  for (const row of posCart) {
+  if (!old) for (const row of posCart) {
     const inv = db.inventory.find(i => i.id === row.itemId);
     inv.qty = parseFloat((inv.qty - row.qty).toFixed(3));
   }
@@ -7783,7 +7875,7 @@ function checkoutSale() {
     }
   }
 
-  const nowDt = new Date();
+  const nowDt = saleDt;
   const sale = {
     id: (() => {
       const pre = userCode(sessionUser) + '-';
@@ -7805,7 +7897,10 @@ function checkoutSale() {
   };
 
   if (discAmt > 0) sale.discountAmount = discAmt;
+  if (old) sale.noStock = true;
   db.sales.unshift(sale);
+  if (document.getElementById('posInvDate')) document.getElementById('posInvDate').value = '';
+  if (document.getElementById('posOldInv')) document.getElementById('posOldInv').checked = false;
   posCart = [];
   if (document.getElementById('posDiscAmount')) document.getElementById('posDiscAmount').value = '0';
   if (document.getElementById('posDiscPct')) document.getElementById('posDiscPct').value = '0';
@@ -7918,7 +8013,7 @@ function deleteSale(id) {
       const remQty = Math.max(0, Number(r.qty || 0) - Number(r.returnedQty || 0));
       const inv = db.inventory.find(i => Number(i.id) === Number(r.itemId) || i.name === r.name);
 
-      if (inv) inv.qty = parseFloat((inv.qty + remQty).toFixed(3));
+      if (inv && !target.noStock) inv.qty = parseFloat((inv.qty + remQty).toFixed(3));
     });
     // 2. خصم قيمة الفاتورة الآجلة من حساب العميل
     if (target.safe === 'customer_credit' && target.customerName) {
@@ -8043,7 +8138,7 @@ function submitSaleReturn() {
       totalReturnedCost = parseFloat((totalReturnedCost + lineCost).toFixed(2));
 
       const inv = db.inventory.find(i => i.id === line.itemId);
-      if (inv) inv.qty = parseFloat((inv.qty + qty).toFixed(3));
+      if (inv && !sale.noStock) inv.qty = parseFloat((inv.qty + qty).toFixed(3));
 
       returnedItems.push({ itemId: line.itemId, name: line.name, qty, price: line.price, total: lineRefund });
     }
@@ -10589,6 +10684,7 @@ function stCommit(inp) {
     inp.value = String(v);
   } else if (hint && inp.value.trim() === '') hint.textContent = '';
   else if (inp.value.trim() !== '' && isNaN(v) && hint) hint.textContent = '⚠️ الحسبة غير صحيحة';
+  if (!isNaN(v) && v < 0 && hint) hint.textContent = (hint.textContent ? hint.textContent + ' ' : '') + '⚠️ الناتج سالب — راجع وزن الزجاجة';
   recalcStocktakeDraftRow(inp);
 }
 let stAdded = [];
@@ -10752,7 +10848,7 @@ function saveStocktakeCard() {
   const note = (document.getElementById('stNoteInput').value || '').trim() || '—';
 
   trs.forEach(tr => stCommit(tr.querySelector('.st-actual')));
-  { const bad = trs.filter(tr => { const i = tr.querySelector('.st-actual'); return i.value.trim() !== '' && isNaN(stNum(i)); }); if (bad.length) return showToast('فيه حسبة غير صحيحة في ' + bad.length + ' صنف، راجعها قبل الحفظ.'); }
+  { const bad = trs.filter(tr => { const i = tr.querySelector('.st-actual'); return i.value.trim() !== '' && (isNaN(stNum(i)) || stNum(i) < 0); }); if (bad.length) { bad[0].querySelector('.st-actual').focus(); return showToast('فيه حسبة غير صحيحة أو ناتجها سالب في ' + bad.length + ' صنف (مثلاً: ' + bad[0].dataset.name.split(' ')[0] + ')، راجعها قبل الحفظ.'); } }
   if (!trs.some(tr => stHas(tr.querySelector('.st-actual')))) return showToast('اكتب الرصيد الفعلي لصنف واحد على الأقل (أو اضغط ✔ الباقي مطابق).');
   { const done = stCountedIds(), left = stScopeItems().filter(i => !done.has(i.id));
     if (left.length && !confirm(`فيه ${left.length} صنف من النطاق لسه ما اتجردش (مثلاً: ${left.slice(0, 3).map(i => i.name).join('، ')}). تحفظ الجرد كده؟`)) return; }
@@ -12685,6 +12781,5 @@ window.addEventListener('load', () => { try { initTips(); initTableSort(); enhan
 applyBrandUI();
 updateSaveBadgeUI('saved');
 </script>
-<script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 </body>
 </html>
