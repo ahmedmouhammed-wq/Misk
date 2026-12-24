@@ -614,6 +614,17 @@
     padding: 4px 6px !important;
     font-size: 12px;
   }
+  .cnt-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .det-link { color:var(--brand); cursor:pointer; text-decoration:underline dotted; }
+  .det-link:hover { color:var(--gold); }
+  .st-addbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .st-addres { position:absolute; top:100%; right:0; left:0; z-index:30; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.15); max-height:260px; overflow:auto; display:none; }
+  .st-addres div { padding:8px 12px; cursor:pointer; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .st-addres div:hover, .st-addres div.on { background:var(--surface-2); }
+  .st-remind { border:1px dashed var(--warn); background:rgba(217,119,6,.07); border-radius:10px; padding:8px 10px; margin-bottom:10px; font-size:13px; }
+  .st-remind .rchips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; max-height:96px; overflow:auto; }
+  .st-remind .rchips button { border:1px solid var(--line); background:var(--surface); border-radius:99px; padding:3px 10px; font-size:12px; cursor:pointer; font-family:inherit; }
+  .st-remind .rchips button:hover { background:var(--gold-soft, #fdf3d8); }
   #page-stocktake:not(.st-layout-list) #stDraftRowsBody tr:nth-child(even) td {
     background: var(--surface-2);
   }
@@ -671,7 +682,9 @@
   .ac-chip.used { border-color:var(--gold, #c9a227); }
   .ac-chip.mini { font-size:10.5px; padding:1px 7px; cursor:default; background:#f3ecd8; color:#6b5200; }
   .ac-sug .ac-chip { background:#f6f1e3; color:#6b5200; }
-  #inventoryTable th[data-sk]:hover { background:var(--surface-2); }
+  #inventoryTable th[data-sk]:hover, #safesLedgerTable th[data-sk]:hover { background:var(--surface-2); }
+  #inventoryTable th[data-sk][data-arrow='']::after, #safesLedgerTable th[data-sk][data-arrow='']::after { content:' ⇅'; opacity:.35; }
+  table:not([data-nosort]) thead th { cursor:pointer; user-select:none; }
   #tipBox { position:fixed; z-index:99999; display:none; max-width:280px; background:#1f2937; color:#fff; font-size:12.5px; line-height:1.5; padding:6px 10px; border-radius:7px; pointer-events:none; box-shadow:0 4px 14px rgba(0,0,0,.25); }
   .clr-btn { position:absolute; display:none; align-items:center; justify-content:center; width:18px; height:18px; border:none; border-radius:50%; background:rgba(0,0,0,.08); color:#666; font-size:10px; cursor:pointer; padding:0; z-index:3; line-height:1; }
   .clr-btn:hover { background:rgba(0,0,0,.2); color:#000; }
@@ -995,6 +1008,7 @@
           <h2>المخزون والأصناف</h2>
           <p>إدارة الزيوت العطرية بالجرام، العطور الجاهزة، البخور، والزجاجات والمستلزمات</p>
         </div>
+        <button class="btn btn-brand btn-sm" id="invAddBtn" onclick="openItemModal(null)">➕ صنف جديد</button>
         <button class="btn btn-gold btn-sm" onclick="openSuggestModal()">🛒 اقتراح الشراء والراكد</button>
         <button class="btn btn-soft btn-sm" onclick="openAccordSearch()" title="بحث بالأكوردات والنوتات والعطر المماثل">🔎 بحث بالأكوردات</button>
         <button class="btn btn-soft btn-sm" onclick="openCatManager()" title="إضافة وتعديل أقسام المخزون">🏷️ الأقسام</button>
@@ -1012,7 +1026,7 @@
         <div class="kpi"><div class="lbl">قيمة المخزون بالبيع</div><div class="val" id="kpiInvRetail">0.00 ج.م</div></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="invQuickAddCard" style="display:none !important;">
         <h3 class="card-title">إضافة صنف جديد</h3>
         <div class="form-row">
           <div class="field">
@@ -1069,13 +1083,13 @@
           <table id="inventoryTable">
             <thead>
               <tr>
-                <th data-sk="code" data-label="الكود / الباركود" style="cursor:pointer;" title="اضغط للترتيب">الكود / الباركود</th>
-                <th data-sk="name" data-label="الصنف" style="cursor:pointer;" title="اضغط للترتيب">الصنف</th>
-                <th data-sk="category" data-label="القسم" style="cursor:pointer;" title="اضغط للترتيب">القسم</th>
-                <th data-sk="unit" data-label="الوحدة" style="cursor:pointer;" title="اضغط للترتيب">الوحدة</th>
-                <th class="col-profit" data-sk="cost" data-label="التكلفة" style="cursor:pointer;" title="اضغط للترتيب">التكلفة</th>
-                <th data-sk="price" data-label="سعر البيع" style="cursor:pointer;" title="اضغط للترتيب">سعر البيع</th>
-                <th data-sk="qty" data-label="الرصيد الحالي" style="cursor:pointer;" title="اضغط للترتيب">الرصيد الحالي</th>
+                <th data-sk="code" data-label="الكود / الباركود" data-arrow="" onclick="invSetSort('code')" style="cursor:pointer;" title="اضغط للترتيب">الكود / الباركود</th>
+                <th data-sk="name" data-label="الصنف" data-arrow="" onclick="invSetSort('name')" style="cursor:pointer;" title="اضغط للترتيب">الصنف</th>
+                <th data-sk="category" data-label="القسم" data-arrow="" onclick="invSetSort('category')" style="cursor:pointer;" title="اضغط للترتيب">القسم</th>
+                <th data-sk="unit" data-label="الوحدة" data-arrow="" onclick="invSetSort('unit')" style="cursor:pointer;" title="اضغط للترتيب">الوحدة</th>
+                <th class="col-profit" data-sk="cost" data-label="التكلفة" data-arrow="" onclick="invSetSort('cost')" style="cursor:pointer;" title="اضغط للترتيب">التكلفة</th>
+                <th data-sk="price" data-label="سعر البيع" data-arrow="" onclick="invSetSort('price')" style="cursor:pointer;" title="اضغط للترتيب">سعر البيع</th>
+                <th data-sk="qty" data-label="الرصيد الحالي" data-arrow="" onclick="invSetSort('qty')" style="cursor:pointer;" title="اضغط للترتيب">الرصيد الحالي</th>
                 <th>تحكم</th>
               </tr>
             </thead>
@@ -1279,6 +1293,16 @@
             <button class="btn btn-soft btn-sm admin-only-btn" onclick="exportSectionTableToPdf('تقرير حسابات العملاء والموردين', 'contactsTable')">📄 PDF</button>
           </div>
         </h3>
+        <div class="cnt-bar">
+          <input type="text" id="cntSearch" placeholder="🔍 ابحث باسم العميل/المورد أو رقم التليفون..." oninput="renderContacts()" style="flex:1; min-width:220px; padding:9px 12px;">
+          <div class="st-chips" id="cntChips">
+            <button type="button" class="st-chip active" data-f="all" onclick="cntSetFilter('all')">الكل</button>
+            <button type="button" class="st-chip" data-f="customer" onclick="cntSetFilter('customer')">عملاء</button>
+            <button type="button" class="st-chip" data-f="supplier" onclick="cntSetFilter('supplier')">موردين</button>
+            <button type="button" class="st-chip" data-f="debt" onclick="cntSetFilter('debt')">عليهم/لهم رصيد</button>
+          </div>
+          <span id="cntCount" style="font-size:12.5px; color:var(--muted);"></span>
+        </div>
         <div class="table-wrap">
           <table id="contactsTable">
             <thead>
@@ -1305,8 +1329,9 @@
           <p>متابعة أرصدة الخزائن الأربعة وتسجيل القبض والصرف والتحويلات الداخلية</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn btn-gold btn-sm" id="safeTxBtn" onclick="openSafeTxModal()">➕ حركة / تحويل</button>
           <button class="btn btn-brand btn-sm" onclick="openClosingModal()">🧾 تقرير إقفال اليوم</button>
-        <select id="safeFilterSelect" onchange="renderSafes()" style="padding:9px 12px; border:1px solid #cfc5b0; border-radius:9px; background:#fff; font-weight:700;">
+        <select id="safeFilterSelect" onchange="safeSt.page=1;renderSafes()" style="padding:9px 12px; border:1px solid #cfc5b0; border-radius:9px; background:#fff; font-weight:700;">
           <option value="all">جميع الخزائن</option>
           <option value="cash_drawer">درج الكاشير</option>
           <option value="main_safe">الخزينة الرئيسية</option>
@@ -1333,65 +1358,6 @@
       </div>
 
       <div class="card">
-        <h3 class="card-title">تسجيل حركة خزينة أو تحويل</h3>
-        <div class="form-row">
-          <div class="field">
-            <label>نوع الحركة</label>
-            <select id="safeTxType" onchange="toggleSafeTransferTarget()">
-              <option value="expense">سند صرف (مصروف / إيجار / إلخ)</option>
-              <option value="income">سند قبض (إيراد إضافي)</option>
-              <option value="transfer">تحويل بين الخزائن</option>
-            </select>
-          </div>
-          <div class="field" id="safeExpCatField">
-            <label>تصنيف المصروف</label>
-            <select id="safeExpCategory">
-              <option>إيجار</option>
-              <option>كهرباء ومياه وغاز</option>
-              <option>إنترنت واتصالات</option>
-              <option>مواصلات وشحن</option>
-              <option>تغليف ومستلزمات</option>
-              <option>تسويق وإعلانات</option>
-              <option>صيانة</option>
-              <option>رسوم وضرائب</option>
-              <option>ضيافة ونظافة</option>
-              <option>مسحوبات شخصية</option>
-              <option>أخرى</option>
-            </select>
-          </div>
-          <div class="field">
-            <label id="safeFromLabel">الخزينة</label>
-            <select id="safeFromSelect">
-              <option value="cash_drawer">درج الكاشير</option>
-              <option value="main_safe">الخزينة الرئيسية</option>
-              <option value="vodafone_cash">فودافون كاش</option>
-              <option value="instapay">إنستاباي</option>
-            </select>
-          </div>
-          <div class="field" id="safeToField" style="display:none;">
-            <label>إلى خزينة</label>
-            <select id="safeToSelect">
-              <option value="main_safe">الخزينة الرئيسية</option>
-              <option value="cash_drawer">درج الكاشير</option>
-              <option value="vodafone_cash">فودافون كاش</option>
-              <option value="instapay">إنستاباي</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>المبلغ (ج.م)</label>
-            <input type="number" id="safeTxAmount" min="0.5" step="0.5" placeholder="0.00">
-          </div>
-          <div class="field">
-            <label>البيان</label>
-            <input type="text" id="safeTxNote" placeholder="مثال: كهرباء / توريد درج">
-          </div>
-          <div class="field">
-            <button class="btn btn-brand" style="width:100%;" onclick="addSafeTx()">تنفيذ الحركة</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
         <h3 class="card-title">
           <span>دفتر حركة الخزائن</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -1403,19 +1369,20 @@
           <table id="safesLedgerTable">
             <thead>
               <tr>
-                <th>التاريخ</th>
-                <th>النوع</th>
-                <th>الخزينة</th>
-                <th>وارد (+)</th>
-                <th>منصرف (-)</th>
-                <th>الرصيد التراكمي</th>
-                <th>البيان</th>
-                <th>حذف</th>
+                <th data-sk="date" data-label="التاريخ" data-arrow="" onclick="safeSetSort('date')">التاريخ</th>
+                <th data-sk="type" data-label="النوع" data-arrow="" onclick="safeSetSort('type')">النوع</th>
+                <th data-sk="safe" data-label="الخزينة" data-arrow="" onclick="safeSetSort('safe')">الخزينة</th>
+                <th data-sk="inAmt" data-label="وارد (+)" data-arrow="" onclick="safeSetSort('inAmt')">وارد (+)</th>
+                <th data-sk="outAmt" data-label="منصرف (-)" data-arrow="" onclick="safeSetSort('outAmt')">منصرف (-)</th>
+                <th data-sk="run" data-label="الرصيد التراكمي" data-arrow="" onclick="safeSetSort('run')">الرصيد التراكمي</th>
+                <th data-sk="note" data-label="البيان" data-arrow="" onclick="safeSetSort('note')">البيان</th>
+                <th data-nosort>حذف</th>
               </tr>
             </thead>
             <tbody id="safesLedgerBody"></tbody>
           </table>
         </div>
+        <div id="safePager" style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;"></div>
       </div>
     </section>
 
@@ -1507,6 +1474,14 @@
           </div>
         </div>
 
+        <div id="stAddBar" class="st-addbar">
+          <div style="position:relative; flex:1; min-width:240px;">
+            <input type="text" id="stAddInput" placeholder="🔍 اكتب اسم الصنف أو كوده أو امسح الباركود ثم Enter لإضافته للجرد..." oninput="stSearchRun()" onkeydown="stAddKey(event)" autocomplete="off" style="width:100%; padding:10px 12px;">
+            <div id="stAddRes" class="st-addres"></div>
+          </div>
+          <button type="button" class="btn btn-soft btn-sm" onclick="stAddAllScope()" data-tip="يضيف كل أصناف القسم المختار للجرد (زي الليستة)">➕ إضافة كل أصناف القسم</button>
+        </div>
+        <div id="stRemind" class="st-remind"></div>
         <div class="st-toolbar">
           <div class="st-progress"><div class="st-progress-bar" id="stProgBar"></div></div>
           <div class="st-prog-text" id="stProgText"></div>
@@ -1650,6 +1625,16 @@
           <button class="btn btn-soft" onclick="openReportPopup('basket_upsell')">🛍️ متوسط الفاتورة والبيع الإضافي</button>
           <button class="btn btn-soft" onclick="openReportPopup('expenses_ratio')">💸 المصروفات مقابل صافي الربح</button>
         </div>
+      </div>
+
+      <div class="card" id="finCard">
+        <h3 class="card-title"><span>📈 التحليل المالي والتسعير</span></h3>
+        <div class="st-chips" id="finTabs" style="margin-bottom:12px;">
+          <button type="button" class="st-chip active" data-t="chart" onclick="finTab('chart')">📊 المصروفات والإيرادات</button>
+          <button type="button" class="st-chip" data-t="be" onclick="finTab('be')">🎯 نقطة التعادل والمستهدف</button>
+          <button type="button" class="st-chip" data-t="price" onclick="finTab('price')">💲 اقتراح تعديل الأسعار</button>
+        </div>
+        <div id="finBody"></div>
       </div>
 
       <div class="card" id="smartCard">
@@ -1952,6 +1937,78 @@
   </div>
 </div>
 
+<div id="safeTxModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:680px; max-height:92vh; overflow:auto;">
+    <div class="modal-head"><h3 id="safeTxTitle">💰 تسجيل حركة خزينة أو تحويل</h3><button class="btn btn-soft btn-sm" onclick="closeModal('safeTxModal')">إغلاق</button></div>
+    <div class="form-row">
+          <div class="field">
+            <label>نوع الحركة</label>
+            <select id="safeTxType" onchange="toggleSafeTransferTarget()">
+              <option value="expense">سند صرف (مصروف / إيجار / إلخ)</option>
+              <option value="income">سند قبض (إيراد إضافي)</option>
+              <option value="transfer">تحويل بين الخزائن</option>
+            </select>
+          </div>
+          <div class="field" id="safeExpCatField">
+            <label>تصنيف المصروف</label>
+            <select id="safeExpCategory">
+              <option>إيجار</option>
+              <option>كهرباء ومياه وغاز</option>
+              <option>إنترنت واتصالات</option>
+              <option>مواصلات وشحن</option>
+              <option>تغليف ومستلزمات</option>
+              <option>تسويق وإعلانات</option>
+              <option>صيانة</option>
+              <option>رسوم وضرائب</option>
+              <option>ضيافة ونظافة</option>
+              <option>مسحوبات شخصية</option>
+              <option>أخرى</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="safeFromLabel">الخزينة</label>
+            <select id="safeFromSelect">
+              <option value="cash_drawer">درج الكاشير</option>
+              <option value="main_safe">الخزينة الرئيسية</option>
+              <option value="vodafone_cash">فودافون كاش</option>
+              <option value="instapay">إنستاباي</option>
+            </select>
+          </div>
+          <div class="field" id="safeToField" style="display:none;">
+            <label>إلى خزينة</label>
+            <select id="safeToSelect">
+              <option value="main_safe">الخزينة الرئيسية</option>
+              <option value="cash_drawer">درج الكاشير</option>
+              <option value="vodafone_cash">فودافون كاش</option>
+              <option value="instapay">إنستاباي</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>المبلغ (ج.م)</label>
+            <input type="number" id="safeTxAmount" min="0.5" step="0.5" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label>البيان</label>
+            <input type="text" id="safeTxNote" placeholder="مثال: كهرباء / توريد درج">
+          </div>
+          <div class="field">
+            <button class="btn btn-brand" style="width:100%;" onclick="addSafeTx()">تنفيذ الحركة</button>
+          </div>
+        </div>
+  </div>
+</div>
+<div id="contactModal" class="modal-backdrop" style="z-index:9400;">
+  <div class="modal-box" style="max-width:900px; max-height:92vh; overflow:auto;">
+    <div class="modal-head"><h3 id="cmTitle">🤝 تفاصيل الحساب</h3><button class="btn btn-soft btn-sm" onclick="closeModal('contactModal')">إغلاق</button></div>
+    <div id="cmBody"></div>
+  </div>
+</div>
+<div id="detailModal" class="modal-backdrop" style="z-index:9600;">
+  <div class="modal-box" style="max-width:700px; max-height:90vh; overflow:auto;">
+    <div class="modal-head"><h3 id="detTitle">تفاصيل</h3><span style="display:flex; gap:6px;"><button class="btn btn-soft btn-sm" id="detBack" onclick="detBack()" style="display:none;">→ رجوع</button><button class="btn btn-soft btn-sm" onclick="closeModal('detailModal'); detStack=[]">إغلاق</button></span></div>
+    <div id="detBody"></div>
+  </div>
+</div>
 <div id="reqModal" class="modal-backdrop">
   <div class="modal-box" style="max-width:520px;">
     <div class="modal-head"><h3>📌 طلب عميل</h3><button class="btn btn-soft btn-sm" onclick="closeModal('reqModal')">إغلاق</button></div>
@@ -6178,6 +6235,7 @@ function loadDBRaw() {
       categories: Array.isArray(parsed.categories) ? parsed.categories : undefined,
       customerRequests: Array.isArray(parsed.customerRequests) ? parsed.customerRequests : [],
       print: (parsed.print && typeof parsed.print === 'object') ? parsed.print : undefined,
+      reportPrefs: (parsed.reportPrefs && typeof parsed.reportPrefs === 'object') ? parsed.reportPrefs : undefined,
       branchStore: (parsed.branchStore && typeof parsed.branchStore === 'object') ? parsed.branchStore : {},
       branchTransfers: Array.isArray(parsed.branchTransfers) ? parsed.branchTransfers : [],
       hr: {
@@ -6359,6 +6417,7 @@ function restoreSavedDraftIfAvailable() {
     }
 
     if (Array.isArray(draft.stDraftRows) && draft.stDraftRows.length) {
+      if (typeof stRestoreAdded === 'function') stRestoreAdded(draft.stDraftRows);
       draft.stDraftRows.forEach(item => {
         const tr = document.querySelector(`#stDraftRowsBody tr[data-item-id="${item.itemId}"]`);
         if (!tr) return;
@@ -6882,6 +6941,16 @@ let selectedInvId = null;
 let selectedPurInspectorId = null;
 let selectedContactId = null;
 let selectedSafeTxKey = null;
+const safeSt = { page: 1, size: 50, sortKey: '', sortDir: 1 };
+function safeSetSort(k) { if (safeSt.sortKey === k) safeSt.sortDir = -safeSt.sortDir; else { safeSt.sortKey = k; safeSt.sortDir = 1; } safeSt.page = 1; renderSafes(); }
+function safeGoPage(p) { safeSt.page = p; renderSafes(); }
+function safeSetSize(n) { safeSt.size = Number(n) || 50; safeSt.page = 1; renderSafes(); }
+function openSafeTxModal(type) {
+  if (!can('safes')) return showToast('إدارة الخزائن تتطلب صلاحية.');
+  const sel = document.getElementById('safeTxType'); if (type) sel.value = type;
+  toggleSafeTransferTarget(); syncAllSafeSelects();
+  openModal('safeTxModal'); setTimeout(() => document.getElementById('safeTxAmount').focus(), 60);
+}
 let selectedHrInfo = null;
 let selectedStocktakeId = null;
 
@@ -8407,7 +8476,7 @@ function openItemModal(id, onSaved, prefill) {
       <div class="field"><label>حد التنبيه عند النقص</label><input type="number" id="imMin" min="0" step="0.5" value="${Number(it ? lowLimit(it) : p.minQty)}"></div>
     </div>
     ${itemExtraHtml('imx', it)}
-    <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn btn-brand" onclick="saveItemModal()">💾 حفظ</button><button class="btn btn-soft" onclick="closeModal('itemModal')">إلغاء</button></div>`;
+    <div style="display:flex; gap:8px; margin-top:10px;"><button class="btn btn-brand" onclick="saveItemModal()">💾 حفظ</button>${it ? '' : `<button class="btn btn-gold" onclick="saveItemModal(true)">💾 حفظ وإضافة صنف آخر</button>`}<button class="btn btn-soft" onclick="closeModal('itemModal')">إلغاء</button></div>`;
   populateCategorySelects();
   document.getElementById('imCategory').value = p.category;
   document.getElementById('imUnit').value = p.unit;
@@ -8415,7 +8484,7 @@ function openItemModal(id, onSaved, prefill) {
   openModal('itemModal');
   setTimeout(() => document.getElementById('imName').focus(), 60);
 }
-function saveItemModal() {
+function saveItemModal(again) {
   const v = id => document.getElementById(id).value.trim();
   const name = v('imName'); const price = parseFloat(v('imPrice')) || 0;
   if (!name || price <= 0) return showToast('اكتب الاسم وسعر بيع صحيح.');
@@ -8446,6 +8515,7 @@ function saveItemModal() {
   renderInventory(); renderPosDropdowns(); renderPurDropdowns(); renderStocktakeModule();
   showToast('تم حفظ الصنف.');
   const cb = imOnSaved; imOnSaved = null; if (cb) cb(item);
+  if (again === true) setTimeout(() => openItemModal(null), 120);
 }
 function editInvItem(id) { openItemModal(id); }
 
@@ -8534,8 +8604,8 @@ function lastFactoriesOf(itemId) {
 
 function renderInventory() {
   const isOwner = sessionUser && isTop(sessionUser);
-  const addCard = document.querySelector('#page-inventory .card');
-  if (addCard) addCard.style.display = (isOwner || can('editInv')) ? '' : 'none';
+  const addBtn = document.getElementById('invAddBtn');
+  if (addBtn) addBtn.style.display = (isOwner || can('editInv')) ? '' : 'none';
   populateCategorySelects(); initInvAddExtra(); fixBarcodeInputsDir();
 
   const q = (document.getElementById('invSearchInput')?.value || '').trim().toLowerCase();
@@ -9191,21 +9261,37 @@ function describeContactBalance(c) {
   }
 }
 
+let cntFilter = 'all';
+function cntSetFilter(f) { cntFilter = f; document.querySelectorAll('#cntChips .st-chip').forEach(b => b.classList.toggle('active', b.dataset.f === f)); renderContacts(); }
+function cntDigits(x) { return String(x || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, ''); }
 function renderContacts() {
   const tbody = document.getElementById('contactsBody');
   if (!db.contacts.length) {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:18px;">لا يوجد عملاء أو موردون</td></tr>';
+    const cc = document.getElementById('cntCount'); if (cc) cc.textContent = '';
     return;
   }
+  const q = (document.getElementById('cntSearch')?.value || '').trim().toLowerCase();
+  const qd = cntDigits(q);
+  const list = db.contacts.filter(c => {
+    if (cntFilter === 'customer' && c.type !== 'customer') return false;
+    if (cntFilter === 'supplier' && c.type !== 'supplier') return false;
+    if (cntFilter === 'debt' && !Number(c.balance || 0)) return false;
+    if (!q) return true;
+    if (String(c.name || '').toLowerCase().includes(q)) return true;
+    return qd.length >= 2 && cntDigits(c.phone).includes(qd);
+  });
+  const cc = document.getElementById('cntCount'); if (cc) cc.textContent = `${list.length} من ${db.contacts.length}`;
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:18px;">لا توجد نتائج مطابقة للبحث</td></tr>'; return; }
 
-  tbody.innerHTML = db.contacts.map(c => {
+  tbody.innerHTML = list.map(c => {
     const info = describeContactBalance(c);
     const sign = c.balance > 0 ? '+' : '';
     return `
       <tr class="clickable-row ${selectedContactId === c.id ? 'selected-row' : ''}" onclick="openContactTopCard(${c.id})">
-        <td><strong>${c.name}</strong></td>
+        <td><strong>${invEsc(c.name)}</strong></td>
         <td><span class="tag ${info.tag}">${info.label}</span></td>
-        <td>${c.phone || '—'}</td>
+        <td>${invEsc(c.phone || '—')}</td>
         <td style="font-weight:800; direction:ltr; text-align:right;">${sign}${Number(c.balance || 0).toFixed(2)} ج.م</td>
         <td onclick="event.stopPropagation()">
           ${can('safes') ? `<button class="btn ${info.cls} btn-sm" onclick="settleContact(${c.id})">${info.btnText}</button>` : '—'}
@@ -9216,56 +9302,103 @@ function renderContacts() {
       </tr>
     `;
   }).join('');
-  if (selectedContactId && document.getElementById('topInspector-contacts')?.classList.contains('open')) openContactTopCard(selectedContactId, false);
+  if (selectedContactId && document.getElementById('contactModal')?.classList.contains('open')) openContactTopCard(selectedContactId, false);
 }
 
-function openContactTopCard(contactId, scrollTop = true) {
+/* ---- نافذة تفاصيل العميل/المورد (منبثقة) ---- */
+function openContactTopCard(contactId) {
   const c = db.contacts.find(x => x.id === contactId);
-  const el = document.getElementById('topInspector-contacts');
-  if (!c || !el) return;
+  if (!c) return;
   selectedContactId = contactId;
   const info = describeContactBalance(c);
   const sign = c.balance > 0 ? '+' : '';
-
-  const relatedSales = db.sales.filter(s => s.customerName === c.name);
-  const relatedPur = db.purchases.filter(p => p.supplierId === c.id || p.supplierName === c.name);
-  const relatedTx = db.safeTx.filter(t => String(t.note || '').includes(c.name));
-
-  let historyRows = '';
-  relatedSales.forEach(s => {
-    historyRows += `<tr><td>${s.date}</td><td>فاتورة بيع (${s.id})</td><td>${SAFE_LABELS[s.safe] || s.safe}</td><td><strong>${fmtMoney(s.total)}</strong></td></tr>`;
-  });
-  relatedPur.forEach(p => {
-    historyRows += `<tr><td>${p.date}</td><td>فاتورة شراء (${p.id})</td><td>${SAFE_LABELS[p.safe] || p.safe}</td><td><strong>${fmtMoney(p.total)}</strong></td></tr>`;
-  });
-  relatedTx.forEach(t => {
-    const amt = Number(t.inAmt || 0) > 0 ? `+${Number(t.inAmt).toFixed(2)}` : `-${Number(t.outAmt || 0).toFixed(2)}`;
-    historyRows += `<tr><td>${t.date}</td><td>${t.type} — ${t.note}</td><td>${SAFE_LABELS[t.safe] || t.safe}</td><td><strong>${amt} ج.م</strong></td></tr>`;
-  });
-
-  el.innerHTML = `
-    <div class="inspector-head">
-      <div class="inspector-title">🤝 كارت تفاصيل الحساب: <span>${c.name}</span> <span class="tag ${info.tag}">${info.label}</span></div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        ${can('safes') ? `<button class="btn ${info.cls} btn-sm" onclick="settleContact(${c.id})">${info.btnText}</button>` : ''}
-        <button class="btn btn-soft btn-sm" onclick="closeTopInspector('contacts')">إغلاق ✕</button>
-      </div>
+  const sales = db.sales.filter(s => s.customerName === c.name);
+  const purs = db.purchases.filter(p => p.supplierId === c.id || p.supplierName === c.name);
+  const txs = db.safeTx.filter(t => String(t.note || '').includes(c.name));
+  const hist = [];
+  sales.forEach(s => hist.push({ k: 'sale', id: s.id, date: s.date, label: `فاتورة بيع (${s.id})`, safe: s.safe, amt: Number(s.total || 0), sign: '' }));
+  purs.forEach(p => hist.push({ k: 'pur', id: p.id, date: p.date, label: `فاتورة شراء (${p.id})`, safe: p.safe, amt: Number(p.total || 0), sign: '' }));
+  txs.forEach(t => hist.push({ k: 'tx', id: t.id, date: t.date, label: `${t.type} — ${t.note}`, safe: t.safe, amt: Number(t.inAmt || 0) > 0 ? Number(t.inAmt) : -Number(t.outAmt || 0), sign: 'tx' }));
+  const totSales = sales.reduce((a, s) => a + Number(s.total || 0), 0), totPur = purs.reduce((a, p) => a + Number(p.total || 0), 0);
+  const rows = hist.map(h => `<tr class="clickable-row" onclick="contactHistOpen('${h.k}','${h.id}')"><td>${invEsc(h.date)}</td><td><span class="det-link">${invEsc(h.label)}</span></td><td>${invEsc(SAFE_LABELS[h.safe] || h.safe)}</td><td><strong style="direction:ltr; display:inline-block;">${h.sign ? (h.amt > 0 ? '+' : '') + h.amt.toFixed(2) : fmtMoney(h.amt)} ${h.sign ? 'ج.م' : ''}</strong></td></tr>`).join('');
+  document.getElementById('cmTitle').innerHTML = `🤝 ${invEsc(c.name)} <span class="tag ${info.tag}">${info.label}</span>`;
+  document.getElementById('cmBody').innerHTML = `
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      ${can('safes') ? `<button class="btn ${info.cls} btn-sm" onclick="settleContact(${c.id})">${info.btnText}</button>` : ''}
+      ${c.phone ? `<a class="btn btn-ok btn-sm" target="_blank" href="https://wa.me/${typeof normalizeEgPhone === 'function' ? normalizeEgPhone(c.phone) : cntDigits(c.phone)}">📲 واتساب</a>` : ''}
+      ${can('safes') ? `<button class="btn btn-soft btn-sm" onclick="editContact(${c.id})">✏️ تعديل الاسم/الهاتف</button>` : ''}
     </div>
     <div class="inspector-grid">
-      <div class="inspector-box"><div class="k">رقم الهاتف</div><div class="v" style="font-size:13.5px;">${c.phone || '—'}</div></div>
+      <div class="inspector-box"><div class="k">رقم الهاتف</div><div class="v" style="font-size:13.5px;">${invEsc(c.phone || '—')}</div></div>
       <div class="inspector-box"><div class="k">الرصيد الحالي</div><div class="v" style="color:var(--brand); direction:ltr; text-align:right;">${sign}${Number(c.balance || 0).toFixed(2)} ج.م</div></div>
-      <div class="inspector-box"><div class="k">الموقف المالي</div><div class="v" style="font-size:13px;">${info.label}</div></div>
-      <div class="inspector-box"><div class="k">عدد الحركات المسجلة</div><div class="v">${relatedSales.length + relatedPur.length + relatedTx.length}</div></div>
+      ${c.type === 'customer' ? `<div class="inspector-box"><div class="k">عدد الفواتير / إجمالي المشتريات منّا</div><div class="v" style="font-size:14px;">${sales.length} / ${fmtMoney(totSales)}</div></div>` : `<div class="inspector-box"><div class="k">عدد فواتير الشراء / إجماليها</div><div class="v" style="font-size:14px;">${purs.length} / ${fmtMoney(totPur)}</div></div>`}
+      <div class="inspector-box"><div class="k">عدد الحركات</div><div class="v">${hist.length}</div></div>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>التاريخ</th><th>البيان / الفاتورة</th><th>الخزينة</th><th>القيمة</th></tr></thead>
-        <tbody>${historyRows || '<tr><td colspan="4" style="text-align:center; color:var(--muted); padding:12px;">لا توجد حركات مسجلة لهذا الحساب</td></tr>'}</tbody>
-      </table>
-    </div>
-  `;
-  el.classList.add('open');
-  syncInspectorBackdrop();
+    <p style="font-size:12px; color:var(--muted); margin:6px 0;">اضغط على أي حركة أو فاتورة لعرض تفاصيلها.</p>
+    <div class="table-wrap" style="max-height:48vh; overflow:auto;">
+      <table data-nosort><thead><tr><th>التاريخ</th><th>البيان / الفاتورة</th><th>الخزينة</th><th>القيمة</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4" style="text-align:center; color:var(--muted); padding:12px;">لا توجد حركات مسجلة لهذا الحساب</td></tr>'}</tbody></table>
+    </div>`;
+  openModal('contactModal');
+}
+function editContact(id) {
+  const c = db.contacts.find(x => x.id === id); if (!c || !can('safes')) return;
+  const n = prompt('اسم الحساب:', c.name); if (n === null) return;
+  const ph = prompt('رقم الهاتف:', c.phone || ''); if (ph === null) return;
+  const nn = n.trim(); if (!nn) return showToast('الاسم مطلوب.');
+  c.name = nn; c.phone = ph.trim();
+  saveDB(db, { silentToast: true, fromAuto: true }); renderContacts(); renderPosDropdowns(); renderPurDropdowns(); openContactTopCard(id);
+  showToast('تم التعديل.');
+}
+
+/* ---- نافذة تفاصيل عامة (فاتورة / حركة / صنف) ---- */
+let detStack = [];
+function detShow(title, html) {
+  detStack.push({ title, html });
+  detRender();
+}
+function detRender() {
+  const cur = detStack[detStack.length - 1]; if (!cur) return;
+  document.getElementById('detTitle').innerHTML = cur.title;
+  document.getElementById('detBody').innerHTML = cur.html;
+  document.getElementById('detBack').style.display = detStack.length > 1 ? '' : 'none';
+  openModal('detailModal');
+}
+function detBack() { detStack.pop(); detRender(); }
+function detBox(k, v) { return `<div class="inspector-box"><div class="k">${k}</div><div class="v" style="font-size:13.5px;">${v}</div></div>`; }
+function itemLink(it) {
+  const inv = it.itemId ? db.inventory.find(x => x.id === it.itemId) : db.inventory.find(x => x.name === it.name);
+  return inv ? `<span class="det-link" onclick="openItemInfo(${inv.id})">${invEsc(it.name)}</span>` : invEsc(it.name);
+}
+function contactHistOpen(kind, id) {
+  detStack = [];
+  if (kind === 'sale') openSaleInfo(id); else if (kind === 'pur') openPurInfo(id); else openTxInfo(id);
+}
+function openSaleInfo(id) {
+  const s = db.sales.find(x => x.id === id); if (!s) return;
+  const showProf = can('profits');
+  detShow(`🧾 فاتورة بيع ${invEsc(s.id)}`, `
+    <div class="inspector-grid">${detBox('التاريخ', invEsc(s.date))}${detBox('الكاشير', invEsc(s.seller || '—'))}${detBox('العميل', invEsc(s.customerName || 'عميل نقدي'))}${detBox('السداد', invEsc(SAFE_LABELS[s.safe] || s.safe))}${detBox('الإجمالي', fmtMoney(s.total))}${Number(s.returnedAmount || 0) ? detBox('مرتجع', fmtMoney(s.returnedAmount)) : ''}${Number(s.discountAmount || 0) ? detBox('الخصم', fmtMoney(s.discountAmount)) : ''}${showProf ? detBox('الربح', fmtMoney(s.profit)) : ''}</div>
+    <div class="table-wrap"><table data-nosort><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead><tbody>${(s.items || []).map(i => `<tr><td>${itemLink(i)}</td><td>${i.qty}</td><td>${Number(i.price || 0).toFixed(2)}</td><td><strong>${Number(i.total || 0).toFixed(2)}</strong></td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;"><button class="btn btn-soft btn-sm" onclick="printSaleInvoiceById('${s.id}')">🖨️ طباعة</button></div>`);
+}
+function openPurInfo(id) {
+  const p = db.purchases.find(x => x.id === id); if (!p) return;
+  detShow(`🚚 فاتورة شراء ${invEsc(p.id)}`, `
+    <div class="inspector-grid">${detBox('التاريخ', invEsc(p.date))}${detBox('المورد', invEsc(p.supplierName || '—'))}${detBox('السداد', invEsc(SAFE_LABELS[p.safe] || p.safe))}${detBox('الصافي', fmtMoney(p.total))}${detBox('خصم / إضافات', `${Number(p.discount || 0).toFixed(2)} / ${Number(p.extra || 0).toFixed(2)}`)}${p.notes ? detBox('ملاحظات', invEsc(p.notes)) : ''}</div>
+    <div class="table-wrap"><table data-nosort><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>الإجمالي</th></tr></thead><tbody>${(p.items || []).map(r => `<tr><td>${itemLink(r)}</td><td>${r.qty} ${invEsc(r.unit || '')}</td><td>${Number(r.cost || 0).toFixed(2)}</td><td><strong>${Number(r.total || 0).toFixed(2)}</strong></td></tr>`).join('')}</tbody></table></div>`);
+}
+function openTxInfo(id) {
+  const t = db.safeTx.find(x => x.id === id); if (!t) return;
+  detShow(`💰 ${invEsc(t.type)}`, `<div class="inspector-grid">${detBox('التاريخ', invEsc(t.date))}${detBox('الخزينة', invEsc(SAFE_LABELS[t.safe] || t.safe))}${detBox('وارد (+)', Number(t.inAmt || 0).toFixed(2) + ' ج.م')}${detBox('منصرف (-)', Number(t.outAmt || 0).toFixed(2) + ' ج.م')}${detBox('البيان', invEsc((t.category ? `[${t.category}] ` : '') + (t.note || '—')))}</div>`);
+}
+function openItemInfo(id) {
+  const it = db.inventory.find(x => x.id === id); if (!it) return;
+  const prof = can('profits') || can2('gen_cost');
+  let sold = 0, rev = 0;
+  db.sales.forEach(s => (s.items || []).forEach(l => { if (l.itemId === it.id) { const n = saleLineNet(s, l); sold += n.qty; rev += n.rev; } }));
+  detShow(`📦 ${invEsc(it.name)}`, `<div class="inspector-grid">${detBox('الكود', invEsc(it.code || '—'))}${detBox('الباركود', `<span dir="ltr">${invEsc(it.barcode || '—')}</span>`)}${detBox('القسم', invEsc(it.category || '—'))}${detBox('الوحدة', invEsc(it.unit || ''))}${detBox('سعر البيع', Number(it.price || 0).toFixed(2) + ' ج.م')}${prof ? detBox('التكلفة', Number(it.cost || 0).toFixed(2) + ' ج.م') : ''}${detBox('الرصيد الحالي', `${Number(it.qty || 0)} ${invEsc(it.unit || '')}`)}${detBox('إجمالي المباع', `${sold} (${fmtMoney(rev)})`)}</div>
+    ${can('editInv') ? `<div style="margin-top:8px;"><button class="btn btn-gold btn-sm" onclick="closeModal('detailModal'); detStack=[]; openItemModal(${it.id})">✏️ تعديل الصنف</button></div>` : ''}`);
 }
 
 function settleContact(id) {
@@ -9415,6 +9548,7 @@ function addSafeTx() {
 
   document.getElementById('safeTxAmount').value = '';
   document.getElementById('safeTxNote').value = '';
+  closeModal('safeTxModal'); safeSt.page = 1;
   saveDB(db, { silentToast: true, fromAuto: true });
   renderSafes();
   renderProfitsModule();
@@ -9492,6 +9626,7 @@ function renderSafes() {
   const isOwner = sessionUser && isTop(sessionUser);
   const canEditSafes = can('safes');
   const filterSel = document.getElementById('safeFilterSelect');
+  const txBtn = document.getElementById('safeTxBtn'); if (txBtn) txBtn.style.display = canEditSafes ? '' : 'none';
   const safeCards = Array.from(document.querySelectorAll('#page-safes .card') || []);
 
   if (filterSel) {
@@ -9501,9 +9636,7 @@ function renderSafes() {
 
   // إخفاء كروت (إدارة قائمة الخزائن) و (تسجيل حركة خزينة) و (دفتر حركة الخزائن) لغير أصحاب صلاحية الخزائن
   safeCards.forEach((card, idx) => {
-    if (idx === 0 || idx === 1 || idx === 2) {
-      card.style.display = canEditSafes ? '' : 'none';
-    }
+    card.style.display = canEditSafes ? '' : 'none';
   });
 
   const bals = computeAllSafeBalances();
@@ -9553,12 +9686,29 @@ function renderSafes() {
   }).reverse();
 
   const tbody = document.getElementById('safesLedgerBody');
+  const pgEl = document.getElementById('safePager');
+  document.querySelectorAll('#safesLedgerTable th[data-sk]').forEach(th => {
+    const k = th.dataset.sk; th.dataset.arrow = (safeSt.sortKey === k) ? (safeSt.sortDir > 0 ? ' ▲' : ' ▼') : '';
+    th.textContent = th.dataset.label + th.dataset.arrow;
+  });
   if (!computed.length) {
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:18px;">لا توجد حركات مسجلة</td></tr>';
+    if (pgEl) pgEl.innerHTML = '';
+    window._lastComputedSafeRows = computed;
     return;
   }
-
-  tbody.innerHTML = computed.map((r, i) => {
+  let view = computed.map((r, n) => Object.assign({ _n: n }, r));
+  if (safeSt.sortKey) {
+    const k = safeSt.sortKey;
+    const val = r => k === 'date' ? -r._n : (k === 'inAmt' || k === 'outAmt' || k === 'run') ? Number(r[k] || 0) : String(r[k] || '');
+    view.sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' ? x - y : x.localeCompare(y, 'ar')) * safeSt.sortDir; });
+  }
+  const pages = Math.max(1, Math.ceil(view.length / safeSt.size));
+  if (safeSt.page > pages) safeSt.page = pages;
+  const start = (safeSt.page - 1) * safeSt.size;
+  window._lastComputedSafeRows = view;
+  tbody.innerHTML = view.slice(start, start + safeSt.size).map((r, j) => {
+    const i = start + j;
     const key = `${r.ts}__${i}`;
     const canDeleteTx = !!r.canDelete && isOwner;
     return `
@@ -9576,7 +9726,12 @@ function renderSafes() {
       </tr>
     `;
   }).join('');
-  window._lastComputedSafeRows = computed;
+  if (pgEl) {
+    const btn = (p, label, dis) => `<button class="btn btn-soft btn-sm" ${dis ? 'disabled' : ''} onclick="safeGoPage(${p})">${label}</button>`;
+    pgEl.innerHTML = `<span style="font-size:13px; color:var(--muted);">${view.length} حركة — عرض ${start + 1} إلى ${Math.min(start + safeSt.size, view.length)}</span>
+      <span style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">${btn(1, '⏮', safeSt.page <= 1)}${btn(safeSt.page - 1, 'السابق', safeSt.page <= 1)}<strong>صفحة ${safeSt.page} من ${pages}</strong>${btn(safeSt.page + 1, 'التالي', safeSt.page >= pages)}${btn(pages, '⏭', safeSt.page >= pages)}
+      <select onchange="safeSetSize(this.value)" title="عدد الحركات في الصفحة">${[25, 50, 100, 200].map(n => `<option value="${n}" ${n === safeSt.size ? 'selected' : ''}>${n} / صفحة</option>`).join('')}</select></span>`;
+  }
 }
 
 
@@ -10369,6 +10524,7 @@ function setStocktakeViewMode(mode) {
   sec.classList.toggle('st-layout-list', isList);
   if (btnInv) btnInv.className = isList ? 'btn btn-soft btn-sm' : 'btn btn-brand btn-sm';
   if (btnLst) btnLst.className = isList ? 'btn btn-brand btn-sm' : 'btn btn-soft btn-sm';
+  buildStocktakeDraftRows();
 }
 
 function renderStocktakeModule() {
@@ -10404,42 +10560,142 @@ function stFillCategories() {
   sel.innerHTML = '<option value="all">جميع الأقسام</option>' + getCategories().map(c => `<option value="${invEsc(c)}">${invEsc(c)}</option>`).join('');
   sel.value = Array.from(sel.options).some(o => o.value === cur) ? cur : 'all';
 }
+/* حاسبة داخل خانة الرصيد الفعلي: 15-5 أو 120.5-30+2 أو (50-5)*2 */
+function stCalc(str) {
+  let t = String(str == null ? '' : str).trim();
+  if (!t) return NaN;
+  t = t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,،]/g, '.').replace(/[×x*]/gi, '*').replace(/[÷]/g, '/').replace(/[−–—]/g, '-').replace(/\s+/g, '');
+  if (!/^[0-9+\-*/().]+$/.test(t)) return NaN;
+  let i = 0;
+  const peek = () => t[i];
+  function expr() { let v = term(); while (peek() === '+' || peek() === '-') { const o = t[i++]; const r = term(); v = o === '+' ? v + r : v - r; } return v; }
+  function term() { let v = factor(); while (peek() === '*' || peek() === '/') { const o = t[i++]; const r = factor(); v = o === '*' ? v * r : v / r; } return v; }
+  function factor() {
+    if (peek() === '-') { i++; return -factor(); }
+    if (peek() === '+') { i++; return factor(); }
+    if (peek() === '(') { i++; const v = expr(); if (peek() !== ')') return NaN; i++; return v; }
+    const m = /^\d*\.?\d+|^\d+\.?/.exec(t.slice(i)); if (!m) return NaN; i += m[0].length; return parseFloat(m[0]);
+  }
+  const v = expr();
+  if (i !== t.length || !isFinite(v)) return NaN;
+  return Math.round(v * 1000) / 1000;
+}
+function stNum(inp) { return stCalc(inp.value); }
+function stHas(inp) { return inp.value.trim() !== '' && !isNaN(stNum(inp)); }
+function stCommit(inp) {
+  const v = stNum(inp), hint = inp.parentElement.querySelector('.st-hint');
+  if (inp.value.trim() !== '' && !isNaN(v) && String(v) !== inp.value.trim()) {
+    if (hint) hint.textContent = inp.value.trim() + ' = ' + v;
+    inp.value = String(v);
+  } else if (hint && inp.value.trim() === '') hint.textContent = '';
+  else if (inp.value.trim() !== '' && isNaN(v) && hint) hint.textContent = '⚠️ الحسبة غير صحيحة';
+  recalcStocktakeDraftRow(inp);
+}
+let stAdded = [];
+function stScopeItems() {
+  const cat = document.getElementById('stCategorySelect')?.value || 'all';
+  return db.inventory.filter(i => cat === 'all' || i.category === cat);
+}
+function stIsList() { return document.getElementById('page-stocktake')?.classList.contains('st-layout-list'); }
+function stRestoreAdded(rows) { (rows || []).forEach(r => { if (!stAdded.includes(r.itemId) && db.inventory.some(i => i.id === r.itemId)) stAdded.push(r.itemId); }); buildStocktakeDraftRows(); }
 function buildStocktakeDraftRows(customIds = null) {
   const tbody = document.getElementById('stDraftRowsBody');
   if (!tbody) return;
-  if (customIds === null && document.getElementById('stCategorySelect').options.length <= 1) stFillCategories();
-  const cat = document.getElementById('stCategorySelect')?.value || 'all';
-  let list = db.inventory.slice();
-  if (Array.isArray(customIds) && customIds.length) list = list.filter(i => customIds.includes(i.id));
-  else if (cat !== 'all') list = list.filter(i => i.category === cat);
-
+  if (document.getElementById('stCategorySelect').options.length <= 1) stFillCategories();
+  // نحفظ اللي اتكتب قبل إعادة البناء
+  const keep = {};
+  tbody.querySelectorAll('tr[data-item-id]').forEach(tr => { keep[tr.dataset.itemId] = { a: tr.querySelector('.st-actual').value, r: tr.querySelector('.st-reason').value }; });
+  if (Array.isArray(customIds) && customIds.length) { stAdded = customIds.slice(); }
+  const listMode = stIsList();
+  let list;
+  if (listMode) {
+    list = stScopeItems();
+    if (Array.isArray(customIds) && customIds.length) list = db.inventory.filter(i => customIds.includes(i.id));
+  } else {
+    stAdded = stAdded.filter(id => db.inventory.some(i => i.id === id));
+    list = stAdded.map(id => db.inventory.find(i => i.id === id));
+  }
+  const bar = document.getElementById('stAddBar'); if (bar) bar.style.display = listMode ? 'none' : '';
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:14px;">لا توجد أصناف في هذا النطاق</td></tr>';
-    stUpdateProgress(); return;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:14px;">${listMode ? 'لا توجد أصناف في هذا النطاق' : 'اكتب اسم الصنف أو امسح باركوده فوق ليتضاف هنا — اللي تضيفه بس هو اللي هيتجرد'}</td></tr>`;
+    stUpdateProgress(); stRemind(); return;
   }
   tbody.innerHTML = list.map(it => `
     <tr data-item-id="${it.id}" data-name="${invEsc((it.name || '') + ' ' + (it.code || '') + ' ' + (it.barcode || ''))}">
       <td><strong>${invEsc(it.name)}</strong><div style="font-size:11px; color:var(--muted);">${invEsc(it.code || '')}</div></td>
       <td>${invEsc(it.category)}</td>
       <td class="st-book">${Number(it.qty || 0)} ${invEsc(it.unit)}</td>
-      <td><input type="number" class="st-actual" data-book="${Number(it.qty || 0)}" value="" placeholder="${Number(it.qty || 0)}" step="0.5" oninput="recalcStocktakeDraftRow(this)" onkeydown="stKey(event,this)" style="width:105px; padding:6px 8px;"></td>
+      <td><input type="text" inputmode="decimal" dir="ltr" class="st-actual" data-book="${Number(it.qty || 0)}" value="" placeholder="${Number(it.qty || 0)}" title="تقدر تكتب عملية حسابية زي 15-5" oninput="recalcStocktakeDraftRow(this)" onblur="stCommit(this)" onkeydown="stKey(event,this)" style="width:120px; padding:6px 8px; text-align:center;"><div class="st-hint" style="font-size:11px; color:var(--muted); min-height:14px;"></div>${listMode ? '' : `<button type="button" class="btn btn-soft btn-sm" style="margin-inline-start:4px;" onclick="stRemoveRow(${it.id})" title="شيله من الجرد">✕</button>`}</td>
       <td class="st-diff" style="font-weight:800;">—</td>
       <td><input type="text" class="st-reason" placeholder="مطابق / كسر / عجز / تسريب" style="padding:6px 8px;"></td>
     </tr>
   `).join('');
-  stUpdateProgress(); stApplyFilter();
+  tbody.querySelectorAll('tr[data-item-id]').forEach(tr => { const k = keep[tr.dataset.itemId]; if (k) { tr.querySelector('.st-actual').value = k.a; tr.querySelector('.st-reason').value = k.r; if (k.a !== '') recalcStocktakeDraftRow(tr.querySelector('.st-actual')); } });
+  stUpdateProgress(); stApplyFilter(); stRemind();
 }
+function stRemoveRow(id) { stAdded = stAdded.filter(x => x !== id); buildStocktakeDraftRows(); }
+function stCountedIds() {
+  return new Set(Array.from(document.querySelectorAll('#stDraftRowsBody tr[data-item-id]')).filter(tr => stHas(tr.querySelector('.st-actual'))).map(tr => Number(tr.dataset.itemId)));
+}
+function stRemind() {
+  const box = document.getElementById('stRemind'); if (!box) return;
+  if (stIsList()) { box.style.display = 'none'; return; }
+  const done = stCountedIds(), left = stScopeItems().filter(i => !done.has(i.id));
+  box.style.display = '';
+  if (!left.length) { box.innerHTML = '✅ كل أصناف النطاق المختار اتجردت.'; return; }
+  const shown = left.slice(0, 60);
+  box.innerHTML = `<strong>⏰ لسه ما اتجردتش (${left.length} من ${stScopeItems().length}):</strong> <span style="color:var(--muted);">اضغط على الصنف عشان يتضاف للجرد</span>
+    <div class="rchips">${shown.map(i => `<button type="button" onclick="stAddItem(${i.id})">${invEsc(i.name)}</button>`).join('')}${left.length > shown.length ? `<span style="color:var(--muted); font-size:12px;">... و${left.length - shown.length} صنف كمان</span>` : ''}</div>`;
+}
+function stSearchRun() {
+  const q = (document.getElementById('stAddInput').value || '').trim().toLowerCase(), box = document.getElementById('stAddRes');
+  if (!q) { box.style.display = 'none'; box.innerHTML = ''; return []; }
+  const ws = q.split(/\s+/);
+  const res = stScopeItems().filter(i => ws.every(w => (String(i.name) + ' ' + i.code + ' ' + i.barcode).toLowerCase().includes(w))).slice(0, 12);
+  box.innerHTML = res.map((i, k) => `<div data-id="${i.id}" class="${k === 0 ? 'on' : ''}" onclick="stAddItem(${i.id})"><strong>${invEsc(i.name)}</strong> <small style="color:var(--muted);">${invEsc(i.code || '')} · رصيد ${Number(i.qty || 0)} ${invEsc(i.unit)}</small></div>`).join('') || '<div style="color:var(--muted);">لا يوجد صنف بهذا الاسم</div>';
+  box.style.display = 'block'; return res;
+}
+function stAddKey(e) {
+  const box = document.getElementById('stAddRes');
+  if (e.key === 'Escape') { box.style.display = 'none'; return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); const items = Array.from(box.querySelectorAll('div[data-id]')); if (!items.length) return;
+    let k = items.findIndex(x => x.classList.contains('on')); items.forEach(x => x.classList.remove('on'));
+    k = e.key === 'ArrowDown' ? (k + 1) % items.length : (k - 1 + items.length) % items.length; items[k].classList.add('on'); return;
+  }
+  if (e.key !== 'Enter') return; e.preventDefault();
+  const v = e.target.value.trim().toLowerCase();
+  const exact = db.inventory.find(i => String(i.barcode || '').toLowerCase() === v || String(i.code || '').toLowerCase() === v);
+  if (exact) return stAddItem(exact.id);
+  const on = box.querySelector('div.on[data-id]') || box.querySelector('div[data-id]');
+  if (on) stAddItem(Number(on.dataset.id));
+}
+function stAddItem(id) {
+  id = Number(id);
+  if (stIsList()) return;
+  if (!stAdded.includes(id)) stAdded.unshift(id);
+  const inp = document.getElementById('stAddInput'); inp.value = '';
+  const box = document.getElementById('stAddRes'); box.style.display = 'none'; box.innerHTML = '';
+  buildStocktakeDraftRows();
+  const tr = document.querySelector(`#stDraftRowsBody tr[data-item-id="${id}"] .st-actual`);
+  if (tr) { tr.focus(); tr.select(); tr.closest('tr').scrollIntoView({ block: 'nearest' }); }
+}
+function stAddAllScope() { stScopeItems().forEach(i => { if (!stAdded.includes(i.id)) stAdded.push(i.id); }); buildStocktakeDraftRows(); }
 function stKey(e, inp) {
   if (e.key !== 'Enter') return; e.preventDefault();
+  stCommit(inp);
+  if (!stIsList()) { stUpdateProgress(); stRemind(); const a = document.getElementById('stAddInput'); if (a) a.focus(); return; }
   let tr = inp.closest('tr').nextElementSibling;
   while (tr && tr.style.display === 'none') tr = tr.nextElementSibling;
   const n = tr && tr.querySelector('.st-actual'); if (n) { n.focus(); n.select(); }
+  else if (!stIsList()) { const a = document.getElementById('stAddInput'); if (a) a.focus(); }
 }
 function recalcStocktakeDraftRow(inp) {
   if (typeof inp === 'number') inp = document.getElementById('stDraftRowsBody').children[inp].querySelector('.st-actual');
+  if (typeof inp === 'number') inp = document.getElementById('stDraftRowsBody').children[inp].querySelector('.st-actual');
   const tr = inp.closest('tr'), diffCell = tr.querySelector('.st-diff');
-  const book = parseFloat(inp.dataset.book) || 0, actual = parseFloat(inp.value);
-  if (inp.value === '' || isNaN(actual)) { diffCell.textContent = '—'; diffCell.style.color = ''; tr.classList.remove('st-counted', 'st-hasdiff'); }
+  const book = parseFloat(inp.dataset.book) || 0, actual = stNum(inp);
+  if (inp.value.trim() === '' || isNaN(actual)) { diffCell.textContent = '—'; diffCell.style.color = ''; tr.classList.remove('st-counted', 'st-hasdiff'); }
   else {
     const diff = parseFloat((actual - book).toFixed(3));
     diffCell.textContent = (diff > 0 ? '+' : '') + diff;
@@ -10452,8 +10708,8 @@ function stUpdateProgress() {
   const rows = Array.from(document.querySelectorAll('#stDraftRowsBody tr[data-item-id]'));
   const total = rows.length; let counted = 0, diffs = 0, val = 0;
   rows.forEach(tr => {
-    const i = tr.querySelector('.st-actual'); if (!i || i.value === '') return;
-    counted++; const d = parseFloat(i.value) - (parseFloat(i.dataset.book) || 0);
+    const i = tr.querySelector('.st-actual'); if (!i || !stHas(i)) return;
+    counted++; const d = stNum(i) - (parseFloat(i.dataset.book) || 0);
     if (d) { diffs++; const it = db.inventory.find(x => x.id === Number(tr.dataset.itemId)); val += d * Number((it && it.cost) || 0); }
   });
   const bar = document.getElementById('stProgBar'); if (bar) bar.style.width = (total ? counted / total * 100 : 0) + '%';
@@ -10467,20 +10723,21 @@ function stUpdateProgress() {
       <div class="inspector-box"><div class="k">تقدّم الجرد الحالي</div><div class="v">${counted}/${total}</div></div>
       <div class="inspector-box"><div class="k">قيمة الفروقات (تكلفة)</div><div class="v" style="color:${val < 0 ? 'var(--bad)' : 'var(--ok)'};">${fmtMoney(val)}</div></div>`;
   }
+  if (typeof stRemind === 'function' && document.getElementById('stRemind')) stRemind();
 }
 function stSetFilter(f) { stFilter = f; document.querySelectorAll('#stChips .st-chip').forEach(b => b.classList.toggle('active', b.dataset.f === f)); stApplyFilter(); }
 function stApplyFilter() {
   const q = (document.getElementById('stDraftSearch')?.value || '').trim().toLowerCase();
   document.querySelectorAll('#stDraftRowsBody tr[data-item-id]').forEach(tr => {
-    const i = tr.querySelector('.st-actual'); const counted = i.value !== '';
-    const hasDiff = counted && (parseFloat(i.value) !== (parseFloat(i.dataset.book) || 0));
+    const i = tr.querySelector('.st-actual'); const counted = stHas(i);
+    const hasDiff = counted && (stNum(i) !== (parseFloat(i.dataset.book) || 0));
     let ok = stFilter === 'all' || (stFilter === 'todo' && !counted) || (stFilter === 'diff' && hasDiff);
     if (ok && q) ok = (tr.dataset.name || '').toLowerCase().includes(q);
     tr.style.display = ok ? '' : 'none';
   });
 }
 function stFillRemaining() {
-  document.querySelectorAll('#stDraftRowsBody .st-actual').forEach(i => { if (i.value === '') { i.value = i.dataset.book; recalcStocktakeDraftRow(i); } });
+  document.querySelectorAll('#stDraftRowsBody .st-actual').forEach(i => { if (i.value.trim() === '') { i.value = i.dataset.book; recalcStocktakeDraftRow(i); } });
   stApplyFilter();
 }
 
@@ -10494,7 +10751,11 @@ function saveStocktakeCard() {
   const dateVal = document.getElementById('stDateInput').value || toIsoDateSafe(new Date());
   const note = (document.getElementById('stNoteInput').value || '').trim() || '—';
 
-  if (!trs.some(tr => tr.querySelector('.st-actual').value !== '')) return showToast('اكتب الرصيد الفعلي لصنف واحد على الأقل (أو اضغط ✔ الباقي مطابق).');
+  trs.forEach(tr => stCommit(tr.querySelector('.st-actual')));
+  { const bad = trs.filter(tr => { const i = tr.querySelector('.st-actual'); return i.value.trim() !== '' && isNaN(stNum(i)); }); if (bad.length) return showToast('فيه حسبة غير صحيحة في ' + bad.length + ' صنف، راجعها قبل الحفظ.'); }
+  if (!trs.some(tr => stHas(tr.querySelector('.st-actual')))) return showToast('اكتب الرصيد الفعلي لصنف واحد على الأقل (أو اضغط ✔ الباقي مطابق).');
+  { const done = stCountedIds(), left = stScopeItems().filter(i => !done.has(i.id));
+    if (left.length && !confirm(`فيه ${left.length} صنف من النطاق لسه ما اتجردش (مثلاً: ${left.slice(0, 3).map(i => i.name).join('، ')}). تحفظ الجرد كده؟`)) return; }
   const rows = [];
   let totalDiffQty = 0;
   let varianceCostValue = 0;
@@ -10505,7 +10766,7 @@ function saveStocktakeCard() {
     const inv = db.inventory.find(i => i.id === itemId);
     if (!inv) return;
     const bookQty = Number(inv.qty || 0);
-    const actualRaw = parseFloat(tr.querySelector('.st-actual').value);
+    const actualRaw = stNum(tr.querySelector('.st-actual'));
     if (isNaN(actualRaw)) return; // لم يُجرد
     const actualQty = Math.max(0, actualRaw);
     const diff = parseFloat((actualQty - bookQty).toFixed(3));
@@ -10545,6 +10806,7 @@ function saveStocktakeCard() {
 
   document.getElementById('stTitleInput').value = '';
   document.getElementById('stNoteInput').value = '';
+  stAdded = [];
   saveDB(db, { silentToast: true, fromAuto: true });
   renderStocktakeModule();
   showToast(`تم تسجيل الجرد ${cardObj.id} وبانتظار اعتماد الأدمن قبل الترصيد.`);
@@ -11164,6 +11426,7 @@ function bcGenEmpty() {
 }
 function renderReports() {
   try { renderSmartAnalysis(); } catch (e) { console.error(e); }
+  try { renderFin(); } catch (e) { console.error(e); }
   const quickEl = document.getElementById('reportsQuickAdvice');
   if (!quickEl) return;
 
@@ -11191,6 +11454,224 @@ function renderReports() {
       </div>
     </div>
   `;
+}
+
+
+/* ================= التحليل المالي والتسعير (تبويبات التقارير) ================= */
+const finSt = { tab: 'chart', months: 6, basis: 'margin', target: null, round: 1, cat: 'all', only: 'below', sel: {}, edit: {}, covM: 3 };
+function finPrefs() { if (!db.reportPrefs) db.reportPrefs = {}; return db.reportPrefs; }
+function finTab(t) { finSt.tab = t; document.querySelectorAll('#finTabs .st-chip').forEach(b => b.classList.toggle('active', b.dataset.t === t)); renderFin(); }
+function finOk() { return can('profits'); }
+function finYm(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function finMonthRange(ym) { return [ym + '-01', ym + '-31']; }
+function finShort(n) { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 1e6 ? (a / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k' : Math.round(a)); }
+function finMonthsData(n) {
+  const out = [], now = new Date();
+  for (let k = n - 1; k >= 0; k--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - k, 1), ym = finYm(d), r = finMonthRange(ym);
+    const f = computePeriodFinancials(r[0], r[1]);
+    out.push({ ym, label: d.toLocaleDateString('ar-EG', { month: 'short' }), rev: f.totalRevenue, cogs: f.cogsTotal, opex: f.operatingExpenses + f.payrollTotal, gross: f.grossProfit, net: f.netProfit, cur: k === 0 });
+  }
+  return out;
+}
+function renderFin() {
+  const box = document.getElementById('finBody'); if (!box) return;
+  if (!finOk()) { box.innerHTML = '<p style="color:var(--muted);">التحليل المالي متاح لأصحاب صلاحية الأرباح والتقارير المالية فقط.</p>'; return; }
+  if (finSt.tab === 'chart') box.innerHTML = finChartHtml();
+  else if (finSt.tab === 'be') box.innerHTML = finBeHtml();
+  else box.innerHTML = finPriceHtml();
+}
+function finChartSvg(m) {
+  const W = 760, H = 300, L = 46, R = 12, T = 18, B = 34, iw = W - L - R, ih = H - T - B;
+  const vals = m.flatMap(x => [x.rev, x.cogs + x.opex, x.net]);
+  let ymax = Math.max(1, ...vals), ymin = Math.min(0, ...vals);
+  const step = (() => { const raw = (ymax - ymin) / 4, p = Math.pow(10, Math.floor(Math.log10(raw || 1))); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw) || raw; })();
+  ymax = Math.ceil(ymax / step) * step; ymin = Math.floor(ymin / step) * step;
+  const y = v => T + ih - ((v - ymin) / (ymax - ymin || 1)) * ih, gw = iw / m.length, bw = Math.min(26, gw / 3.2);
+  let g = '';
+  for (let v = ymin; v <= ymax + 1e-6; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)" stroke-width="${v === 0 ? 1.6 : 0.8}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" style="fill:var(--muted)">${finShort(v)}</text>`;
+  let bars = '', pts = [];
+  m.forEach((x, i) => {
+    const cx = L + gw * i + gw / 2, costs = x.cogs + x.opex;
+    bars += `<rect x="${cx - bw - 1}" y="${Math.min(y(x.rev), y(0))}" width="${bw}" height="${Math.abs(y(0) - y(x.rev))}" rx="3" style="fill:var(--brand)"><title>${x.label} — إيرادات: ${x.rev.toFixed(0)}</title></rect>`;
+    bars += `<rect x="${cx + 1}" y="${Math.min(y(costs), y(0))}" width="${bw}" height="${Math.abs(y(0) - y(costs))}" rx="3" style="fill:var(--bad)"><title>${x.label} — تكاليف ومصروفات: ${costs.toFixed(0)}</title></rect>`;
+    bars += `<text x="${cx}" y="${H - 14}" text-anchor="middle" font-size="12" style="fill:var(--ink);${x.cur ? 'font-weight:800;' : ''}">${x.label}</text>`;
+    pts.push([cx, y(x.net), x]);
+  });
+  const line = `<polyline fill="none" style="stroke:var(--ok)" stroke-width="2.5" points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" style="fill:var(--ok)"><title>${p[2].label} — صافي الربح: ${p[2].net.toFixed(0)}</title></circle><text x="${p[0]}" y="${p[1] - 9}" text-anchor="middle" font-size="10.5" font-weight="700" style="fill:${p[2].net < 0 ? 'var(--bad)' : 'var(--ok)'}; paint-order:stroke; stroke:var(--surface); stroke-width:3px;">${finShort(p[2].net)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; max-width:820px; direction:ltr; font-family:inherit;">${g}${bars}${line}</svg>`;
+}
+function finChartHtml() {
+  const m = finMonthsData(finSt.months);
+  const tot = m.reduce((a, x) => ({ rev: a.rev + x.rev, cogs: a.cogs + x.cogs, opex: a.opex + x.opex, net: a.net + x.net }), { rev: 0, cogs: 0, opex: 0, net: 0 });
+  const best = m.slice().sort((a, b) => b.net - a.net)[0];
+  return `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+      <label style="font-weight:700;">الفترة:</label>
+      <select onchange="finSt.months=Number(this.value);renderFin()">${[3, 6, 12].map(n => `<option value="${n}" ${finSt.months === n ? 'selected' : ''}>آخر ${n} شهور</option>`).join('')}</select>
+      <span style="display:flex; gap:12px; font-size:12.5px; flex-wrap:wrap;"><span><b style="color:var(--brand)">■</b> إيرادات</span><span><b style="color:var(--bad)">■</b> تكلفة بضاعة + مصروفات + مرتبات</span><span><b style="color:var(--ok)">●</b> صافي الربح</span></span></div>
+    ${finChartSvg(m)}
+    <div class="inspector-grid" style="margin:10px 0;">
+      ${detBox('إجمالي الإيرادات', fmtMoney(tot.rev))}${detBox('تكلفة البضاعة', fmtMoney(tot.cogs))}${detBox('مصروفات ومرتبات', fmtMoney(tot.opex))}
+      <div class="inspector-box"><div class="k">صافي الربح للفترة</div><div class="v" style="color:${tot.net < 0 ? 'var(--bad)' : 'var(--ok)'};">${fmtMoney(tot.net)}</div></div>
+      ${best && best.rev ? detBox('أفضل شهر ربحاً', `${best.label} (${fmtMoney(best.net)})`) : ''}</div>
+    <div class="table-wrap"><table data-nosort><thead><tr><th>الشهر</th><th>إيرادات</th><th>تكلفة البضاعة</th><th>مصروفات ومرتبات</th><th>صافي الربح</th><th>نسبة الربح</th></tr></thead><tbody>
+      ${m.map(x => `<tr><td><strong>${x.ym}</strong>${x.cur ? ' <small>(جاري)</small>' : ''}</td><td>${x.rev.toFixed(2)}</td><td>${x.cogs.toFixed(2)}</td><td>${x.opex.toFixed(2)}</td><td style="font-weight:800; color:${x.net < 0 ? 'var(--bad)' : 'var(--ok)'};">${x.net.toFixed(2)}</td><td>${x.rev ? (x.net / x.rev * 100).toFixed(1) + '%' : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+/* --- نقطة التعادل --- */
+function finBeCalc() {
+  const n = finSt.covM, hist = finMonthsData(n + 1).slice(0, n); // شهور كاملة سابقة (من غير الجاري)
+  const act = hist.filter(x => x.rev > 0 || x.opex > 0);
+  const base = act.length ? act : hist;
+  const fixed = base.reduce((a, x) => a + x.opex, 0) / (base.length || 1);
+  const rev = base.reduce((a, x) => a + x.rev, 0), gross = base.reduce((a, x) => a + x.gross, 0);
+  const margin = rev > 0 ? gross / rev : 0;
+  const now = new Date(), ym = finYm(now), r = finMonthRange(ym), cur = computePeriodFinancials(r[0], now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0'));
+  const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), day = now.getDate();
+  const pr = finPrefs(); const tgtProfit = Number(pr.targetProfit || 0);
+  return { fixed, margin, beRev: margin > 0 ? fixed / margin : 0, tgtProfit, tgtRev: margin > 0 ? (fixed + tgtProfit) / margin : 0, cur, dim, day, histN: base.length };
+}
+function finBeHtml() {
+  const c = finBeCalc(), money = x => fmtMoney(x);
+  if (!c.histN || c.margin <= 0) return '<p style="color:var(--muted);">محتاج مبيعات وتكاليف مسجلة لشهر كامل على الأقل عشان أحسب نقطة التعادل. استخدم البرنامج شوية وارجع هنا.</p>';
+  const curRev = c.cur.totalRevenue, curGross = c.cur.grossProfit, daily = curRev / c.day, dailyGross = curGross / c.day;
+  const remDays = c.dim - c.day;
+  const beNeedLeft = Math.max(0, c.beRev - curRev), tgtLeft = Math.max(0, c.tgtRev - curRev);
+  const proj = daily * c.dim, projNet = dailyGross * c.dim - c.fixed;
+  const covered = curGross >= c.fixed;
+  // إمتى الشهر يغطي المصاريف بالمعدل الحالي
+  const dayCover = dailyGross > 0 ? Math.ceil(c.fixed / dailyGross) : null;
+  const pct = x => Math.max(0, Math.min(100, c.tgtRev ? x / (c.tgtRev || c.beRev) * 100 : (c.beRev ? x / c.beRev * 100 : 0)));
+  const scale = Math.max(c.tgtRev, c.beRev, curRev, 1);
+  const bar = `<div style="position:relative; height:26px; background:var(--surface-2); border:1px solid var(--line); border-radius:99px; overflow:hidden; margin:6px 0 24px;">
+      <div style="height:100%; width:${Math.min(100, curRev / scale * 100)}%; background:${curRev >= c.beRev ? 'var(--ok)' : 'var(--gold)'};"></div>
+      <div style="position:absolute; top:0; bottom:0; right:${100 - c.beRev / scale * 100}%; border-left:2px dashed var(--bad);"></div></div>`;
+  return `<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+      <div class="field" style="min-width:200px;"><label>الربح الصافي المستهدف شهرياً (ج.م)</label><input type="number" id="finTgt" min="0" step="500" value="${c.tgtProfit || ''}" placeholder="مثال: 20000" onchange="finSetTarget(this.value)"></div>
+      <div class="field"><label>أحسب المصاريف من آخر</label><select onchange="finSt.covM=Number(this.value);renderFin()">${[1, 3, 6].map(n => `<option value="${n}" ${finSt.covM === n ? 'selected' : ''}>${n} شهر</option>`).join('')}</select></div></div>
+    <div class="inspector-grid">
+      ${detBox('مصاريف ثابتة شهرياً (مصروفات + مرتبات)', money(c.fixed))}
+      ${detBox('هامش الربح على المبيعات', (c.margin * 100).toFixed(1) + '%')}
+      <div class="inspector-box"><div class="k">🎯 مبيعات التعادل شهرياً</div><div class="v" style="color:var(--bad);">${money(c.beRev)}</div></div>
+      ${c.tgtProfit ? `<div class="inspector-box"><div class="k">🏁 مبيعات تحقيق المستهدف</div><div class="v" style="color:var(--brand);">${money(c.tgtRev)}</div></div>` : ''}</div>
+    <h4 style="margin:14px 0 2px;">الشهر الحالي (لحد النهارده — يوم ${c.day} من ${c.dim})</h4>
+    ${bar}
+    <div style="font-size:12px; color:var(--muted); margin-top:-18px; margin-bottom:10px;">الخط المتقطع = مبيعات التعادل · الشريط = مبيعاتك لحد دلوقتي (${money(curRev)})</div>
+    <div class="inspector-grid">
+      ${detBox('متوسط مبيعاتك اليومي', money(daily))}
+      ${detBox('المتوقع نهاية الشهر', money(proj))}
+      <div class="inspector-box"><div class="k">صافي الربح المتوقع نهاية الشهر</div><div class="v" style="color:${projNet < 0 ? 'var(--bad)' : 'var(--ok)'};">${money(projNet)}</div></div>
+      ${detBox(covered ? '✅ المصاريف اتغطت' : 'باقي لتغطية المصاريف', covered ? 'من هنا أي مبيعات = ربح صافي' : money(beNeedLeft) + ' مبيعات')}
+    </div>
+    <div class="st-remind" style="margin-top:12px; line-height:1.9;">
+      ${covered ? `✅ <b>بدأت تحس بالأرباح فعلاً</b> — ربحك الإجمالي لحد النهارده (${money(curGross)}) غطّى المصاريف الشهرية (${money(c.fixed)}).` : dayCover ? (dayCover <= c.dim ? `⏳ بمعدلك الحالي هتغطي المصاريف تقريباً <b>يوم ${dayCover}</b> من الشهر، وبعدها كل بيع بيدخل في ربحك الصافي.` : `⚠️ بمعدلك الحالي مش هتغطي المصاريف الشهر ده (محتاج يوم ${dayCover} والشهر ${c.dim} يوم). لازم ترفع المبيعات اليومية لـ <b>${money(beNeedLeft / Math.max(1, remDays))}</b> يومياً في الأيام الباقية.`) : 'لسه مفيش مبيعات كفاية الشهر ده.'}
+      ${c.tgtProfit ? `<br>🏁 لتحقيق ربح ${money(c.tgtProfit)}: باقي <b>${money(tgtLeft)}</b> مبيعات، يعني <b>${remDays > 0 ? money(tgtLeft / remDays) : '—'}</b> في اليوم لباقي الشهر.` : '<br>اكتب الربح المستهدف فوق وأحسبلك المبيعات المطلوبة.'}
+    </div>
+    <p style="font-size:12px; color:var(--muted);">الحساب تقريبي: بيفترض إن المصاريف ثابتة وإن هامش الربح زي متوسط الفترة المختارة.</p>`;
+}
+function finSetTarget(v) { finPrefs().targetProfit = Math.max(0, parseFloat(v) || 0); saveDB(db, { silentToast: true, fromAuto: true }); renderFin(); }
+/* --- اقتراح الأسعار --- */
+function finSold(days) {
+  const from = toIsoDateSafe(new Date(Date.now() - days * 86400000)), m = {};
+  db.sales.forEach(s => { if (!inDateRange(s.isoDate || toIsoDateSafe(s.date), from, '')) return; (s.items || []).forEach(l => { if (l.itemId == null) return; const n = saleLineNet(s, l); m[l.itemId] = (m[l.itemId] || 0) + n.qty; }); });
+  return m;
+}
+function finPriceRows() {
+  const sold = finSold(90), pr = finPrefs();
+  let wCost = 0, wRev = 0;
+  db.inventory.forEach(i => { const q = sold[i.id] || 0; wCost += q * Number(i.cost || 0); wRev += q * Number(i.price || 0); });
+  if (finSt.target == null) { const cur = wRev > 0 ? (finSt.basis === 'margin' ? (1 - wCost / wRev) * 100 : (wRev / (wCost || 1) - 1) * 100) : 50; finSt.target = Math.max(20, Math.ceil(cur / 5) * 5); }
+  const t = Number(finSt.target) / 100, step = Number(finSt.round) || 1;
+  const rows = [];
+  db.inventory.forEach(i => {
+    const cost = Number(i.cost || 0), price = Number(i.price || 0); if (cost <= 0) return;
+    if (finSt.cat !== 'all' && i.category !== finSt.cat) return;
+    const curM = price > 0 ? (finSt.basis === 'margin' ? (price - cost) / price : (price - cost) / cost) : -1;
+    let sug = finSt.basis === 'margin' ? (t < 0.95 ? cost / (1 - t) : cost * 20) : cost * (1 + t);
+    sug = step >= 1 ? Math.ceil(sug / step - 1e-9) * step : Math.ceil(sug * 100 - 1e-9) / 100;
+    if (finSt.only === 'below' && !(price < sug - 1e-9)) return;
+    if (finSt.only === 'sold' && !(sold[i.id] > 0)) return;
+    const q = sold[i.id] || 0;
+    rows.push({ i, cost, price, curM, sug, q, d: sug - price });
+  });
+  rows.sort((a, b) => b.q * b.d - a.q * a.d || a.i.name.localeCompare(b.i.name, 'ar'));
+  return rows;
+}
+function finRecommend() {
+  const c = finBeCalc();
+  if (!c.histN || c.margin <= 0) return null;
+  const hist = finMonthsData(finSt.covM + 1).slice(0, finSt.covM).filter(x => x.rev > 0);
+  const avgRev = hist.length ? hist.reduce((a, x) => a + x.rev, 0) / hist.length : 0;
+  if (avgRev <= 0) return null;
+  const tp = c.tgtProfit, reqMargin = (c.fixed + tp) / avgRev;
+  const sold = finSold(90); let wc = 0, wr = 0;
+  db.inventory.forEach(i => { const q = sold[i.id] || 0; wc += q * Number(i.cost || 0); wr += q * Number(i.price || 0); });
+  const curMargin = wr > 0 ? 1 - wc / wr : c.margin;
+  return { avgRev, fixed: c.fixed, tp, reqMargin, curMargin, gap: reqMargin - curMargin };
+}
+function finUseRecommend() {
+  const r = finRecommend(); if (!r) return;
+  const m = Math.min(0.9, Math.max(0.05, r.reqMargin));
+  finSt.target = Math.ceil((finSt.basis === 'margin' ? m : m / (1 - m)) * 100); finSt.edit = {}; finSt.only = 'below'; renderFin();
+}
+function finSetTargetHere(v) { finPrefs().targetProfit = Math.max(0, parseFloat(v) || 0); saveDB(db, { silentToast: true, fromAuto: true }); renderFin(); }
+function finRecoBox() {
+  const r = finRecommend(), tp = Number(finPrefs().targetProfit || 0);
+  const inp = `<span style="display:inline-flex; gap:6px; align-items:center;">الربح الصافي اللي عايزه شهرياً: <input type="number" min="0" step="500" value="${tp || ''}" placeholder="مثال: 20000" style="width:110px; padding:5px;" onchange="finSetTargetHere(this.value)"> ج.م</span>`;
+  if (!r) return `<div class="st-remind" style="margin-bottom:10px;">💡 <b>الاقتراح الذكي:</b> محتاج مبيعات ومصروفات مسجلة لشهر كامل على الأقل عشان أقترح عليك نسبة الربح المناسبة. لحد ما ده يحصل جرّب نسبة بنفسك أو شوف الأصناف اللي ربحها قليل.</div>`;
+  const pc = x => (x * 100).toFixed(0) + '%';
+  const infeasible = tp > 0 && r.reqMargin >= 0.9;
+  const msg = infeasible
+    ? `الربح ده (<b>${fmtMoney(tp)}</b> شهرياً) مش ممكن توصله بتعديل الأسعار بس: بمتوسط مبيعاتك (${fmtMoney(r.avgRev)}) ومصاريفك (${fmtMoney(r.fixed)}) محتاج هامش أكتر من 90% وده غير واقعي. الحل زيادة المبيعات: بهامشك الحالي (<b>${pc(r.curMargin)}</b>) محتاج مبيعات حوالي <b>${fmtMoney((r.fixed + tp) / Math.max(0.05, r.curMargin))}</b> شهرياً، أو قلّل الربح المستهدف.`
+    : tp > 0
+    ? `عشان تحقق صافي ربح <b>${fmtMoney(tp)}</b> شهرياً بنفس حجم مبيعاتك (متوسط ${fmtMoney(r.avgRev)}) ومصاريفك (${fmtMoney(r.fixed)}) محتاج هامش ربح تقريباً <b>${pc(r.reqMargin)}</b> من سعر البيع، وهامشك الفعلي دلوقتي <b>${pc(r.curMargin)}</b>.${r.gap > 0.005 ? ` يعني لازم ترفع الأسعار بمتوسط حوالي <b>${(((1 - r.curMargin) / (1 - r.reqMargin) - 1) * 100).toFixed(0)}%</b>.` : ' وده <b>متحقق فعلاً</b> بأسعارك الحالية 👌'}`
+    : `لتغطية مصاريفك بس محتاج هامش <b>${pc(r.fixed / r.avgRev)}</b>، وهامشك الفعلي <b>${pc(r.curMargin)}</b>. اكتب الربح اللي عايزه شهرياً وأقترحلك النسبة بالظبط.`;
+  return `<div class="st-remind" style="margin-bottom:10px; line-height:1.9;">💡 <b>الاقتراح الذكي:</b> ${inp}<br>${msg}${tp > 0 && !infeasible ? ` <button class="btn btn-gold btn-sm" onclick="finUseRecommend()">استخدم النسبة المقترحة (${pc(Math.min(0.9, Math.max(0.05, r.reqMargin)))})</button>` : ''}<div style="font-size:11.5px; color:var(--muted);">تنبيه: رفع الأسعار ممكن يقلل المبيعات شوية، فارفع على مراحل وراجع التقرير بعد أسبوعين.</div></div>`;
+}
+function finPriceHtml() {
+  const rows = finPriceRows(), noCost = db.inventory.filter(i => Number(i.cost || 0) <= 0).length;
+  const eff = r => finSt.edit[r.i.id] != null ? Number(finSt.edit[r.i.id]) : r.sug;
+  const selRows = rows.filter(r => finSt.sel[r.i.id]);
+  const impact = selRows.reduce((a, r) => a + (eff(r) - r.price) * r.q, 0);
+  const last = finPrefs().lastPriceChange;
+  const cats = ['all'].concat(getCategories());
+  return finRecoBox() + `<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px;">
+      <div class="field"><label>طريقة حساب الربح</label><select onchange="finSt.basis=this.value;finSt.target=null;finSt.edit={};renderFin()"><option value="margin" ${finSt.basis === 'margin' ? 'selected' : ''}>نسبة من سعر البيع (هامش)</option><option value="markup" ${finSt.basis === 'markup' ? 'selected' : ''}>نسبة على التكلفة (زيادة)</option></select></div>
+      <div class="field"><label>الربح المطلوب %</label><input type="number" min="1" max="${finSt.basis === 'margin' ? 90 : 1000}" step="5" value="${finSt.target}" style="width:90px;" onchange="finSt.target=Math.max(1,Number(this.value)||1);finSt.edit={};renderFin()"></div>
+      <div class="field"><label>تقريب السعر لأقرب</label><select onchange="finSt.round=Number(this.value);finSt.edit={};renderFin()">${[[0.5, '0.5 جنيه'], [1, '1 جنيه'], [5, '5 جنيه'], [10, '10 جنيه']].map(o => `<option value="${o[0]}" ${finSt.round === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
+      <div class="field"><label>القسم</label><select onchange="finSt.cat=this.value;renderFin()">${cats.map(c => `<option value="${invEsc(c)}" ${finSt.cat === c ? 'selected' : ''}>${c === 'all' ? 'كل الأقسام' : invEsc(c)}</option>`).join('')}</select></div>
+      <div class="field"><label>اعرض</label><select onchange="finSt.only=this.value;renderFin()">${[['below', 'اللي أقل من المستهدف بس'], ['sold', 'اللي اتباع آخر 90 يوم'], ['all', 'كل الأصناف']].map(o => `<option value="${o[0]}" ${finSt.only === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div></div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:center;">
+      <button class="btn btn-soft btn-sm" onclick="finSelAll(true)">تحديد الكل</button><button class="btn btn-soft btn-sm" onclick="finSelAll(false)">إلغاء التحديد</button>
+      <button class="btn btn-brand btn-sm" onclick="finApplyPrices()" ${can('editInv') ? '' : 'disabled'}>✔ تطبيق على المحدد (${selRows.length})</button>
+      ${last && last.items && last.items.length ? `<button class="btn btn-gold btn-sm" onclick="finUndoPrices()">↩️ تراجع عن آخر تطبيق (${last.items.length} صنف — ${invEsc(last.date)})</button>` : ''}
+      <span style="font-size:13px; color:var(--muted);">${selRows.length ? `أثر المحدد على ربح 90 يوم بنفس معدل البيع: <b style="color:${impact >= 0 ? 'var(--ok)' : 'var(--bad)'}">${impact >= 0 ? '+' : ''}${fmtMoney(impact)}</b>` : ''}</span></div>
+    <div class="table-wrap" style="max-height:60vh; overflow:auto;"><table data-nosort><thead><tr><th></th><th>الصنف</th><th>التكلفة</th><th>السعر الحالي</th><th>الربح الحالي</th><th>السعر المقترح</th><th>التغيير</th><th>مباع 90 يوم</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><input type="checkbox" ${finSt.sel[r.i.id] ? 'checked' : ''} onchange="finSt.sel[${r.i.id}]=this.checked;renderFin()"></td><td><strong>${invEsc(r.i.name)}</strong><div style="font-size:11px; color:var(--muted);">${invEsc(r.i.category || '')} · ${invEsc(r.i.unit || '')}</div></td><td>${r.cost.toFixed(2)}</td><td>${r.price.toFixed(2)}</td><td style="color:${r.curM < Number(finSt.target) / 100 ? 'var(--bad)' : 'var(--ok)'}; font-weight:700;">${(r.curM * 100).toFixed(0)}%</td><td><input type="number" step="0.5" min="0" value="${eff(r).toFixed(2)}" style="width:90px; padding:5px;" onchange="finSt.edit[${r.i.id}]=this.value;finSt.sel[${r.i.id}]=true;renderFin()"></td><td style="color:${eff(r) - r.price >= 0 ? 'var(--ok)' : 'var(--bad)'}; font-weight:700; direction:ltr; text-align:right;">${eff(r) - r.price >= 0 ? '+' : ''}${(eff(r) - r.price).toFixed(2)}${r.price ? ` (${((eff(r) / r.price - 1) * 100).toFixed(0)}%)` : ''}</td><td>${r.q ? r.q : '—'}</td></tr>`).join('') || '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:14px;">مفيش أصناف مطابقة — كل الأسعار فوق المستهدف 👌</td></tr>'}</tbody></table></div>
+    <p style="font-size:12px; color:var(--muted);">${rows.length} صنف معروض${noCost ? ` · ${noCost} صنف من غير تكلفة متسجلة (مستبعدين)` : ''}. السعر المقترح = التكلفة مع نسبة الربح المطلوبة ومقرّب لأعلى. تقدر تعدّل أي سعر بإيدك قبل التطبيق.</p>`;
+}
+function finSelAll(on) { finSt.sel = {}; if (on) finPriceRows().forEach(r => { finSt.sel[r.i.id] = true; }); renderFin(); }
+function finApplyPrices() {
+  if (!can('editInv') && !isTop(sessionUser)) return showToast('تعديل الأسعار يتطلب صلاحية.');
+  const rows = finPriceRows().filter(r => finSt.sel[r.i.id]); if (!rows.length) return showToast('حدد صنف واحد على الأقل.');
+  const prices = rows.map(r => ({ r, np: Math.max(0, Math.round((finSt.edit[r.i.id] != null ? Number(finSt.edit[r.i.id]) : r.sug) * 100) / 100) })).filter(x => x.np > 0 && x.np !== x.r.price);
+  if (!prices.length) return showToast('مفيش تغيير في الأسعار المحددة.');
+  if (!confirm(`هتغيّر سعر البيع لـ ${prices.length} صنف. تكمل؟ (تقدر تتراجع بعدها).`)) return;
+  const items = [];
+  prices.forEach(x => { const it = db.inventory.find(i => i.id === x.r.i.id); items.push({ id: it.id, old: it.price }); logAudit('تعديل سعر بيع (اقتراح)', `${it.name}: ${it.price} ← ${x.np}`); it.price = x.np; });
+  finPrefs().lastPriceChange = { date: formatArabicDateTime(new Date()), items };
+  finSt.sel = {}; finSt.edit = {};
+  saveDB(db, { silentToast: true, fromAuto: true });
+  renderInventory(); renderPosDropdowns(); renderPurDropdowns(); renderFin();
+  showToast(`تم تعديل أسعار ${items.length} صنف.`);
+}
+function finUndoPrices() {
+  const l = finPrefs().lastPriceChange; if (!l || !l.items) return;
+  if (!confirm(`رجّع أسعار ${l.items.length} صنف زي ما كانت؟`)) return;
+  l.items.forEach(x => { const it = db.inventory.find(i => i.id === x.id); if (it) { logAudit('تراجع عن تعديل سعر', `${it.name}: ${it.price} ← ${x.old}`); it.price = x.old; } });
+  delete finPrefs().lastPriceChange;
+  saveDB(db, { silentToast: true, fromAuto: true });
+  renderInventory(); renderPosDropdowns(); renderPurDropdowns(); renderFin();
+  showToast('تم الرجوع للأسعار القديمة.');
 }
 
 function buildSvgBarChart(bars) {
