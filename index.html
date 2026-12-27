@@ -1201,6 +1201,7 @@
                 <th>الصنف</th>
                 <th>الكمية</th>
                 <th>سعر الشراء</th>
+                <th>التكلفة الفعلية<br><small>بعد الخصم والمصاريف</small></th>
                 <th>المصنع</th>
                 <th>الإجمالي</th>
                 <th></th>
@@ -5727,8 +5728,7 @@ function receiptDoc(sale, cfg) {
     .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:8px}table.grid{border:1px solid #000}table.grid th{background:#eee;border:1px solid #000;padding:5px}table.grid td{border:1px solid #999;padding:5px}
     .a4bot{display:flex;justify-content:space-between;align-items:flex-start;margin-top:12px}.a4bot .tot{width:45%;border:1px solid #000;padding:6px}` : ''}`;
   const pageRule = g.type === 'roll' ? '' : `@page{size:${g.size};margin:10mm}`;
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div>  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div><script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
-</body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div></body></html>`;
 }
 
 /* --- الملصقات --- */
@@ -9017,7 +9017,7 @@ function removePurLine(idx) {
 function renderPurLines() {
   const tbody = document.getElementById('purLinesBody');
   if (!purLines.length) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:18px;">أضف أصنافاً إلى فاتورة الشراء</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--muted); padding:18px;">أضف أصنافاً إلى فاتورة الشراء</td></tr>';
     recalcPurTotal();
     return;
   }
@@ -9028,6 +9028,7 @@ function renderPurLines() {
       <td><strong>${r.name}</strong></td>
       <td>${r.qty} ${r.unit}</td>
       <td>${Number(r.cost).toFixed(2)}</td>
+      <td class="pur-eff" data-i="${i}" style="color:var(--brand);font-weight:700;">—</td>
       <td>${invEsc(r.factory || '—')}</td>
       <td><strong>${Number(r.total).toFixed(2)}</strong></td>
       <td><button class="btn btn-bad btn-sm" onclick="removePurLine(${i})">✕</button></td>
@@ -9042,6 +9043,8 @@ function recalcPurTotal() {
   const extra = parseFloat(document.getElementById('purExtra').value) || 0;
   const net = Math.max(0, sub - disc + extra);
 
+  const f = sub > 0 ? net / sub : 1;
+  document.querySelectorAll('#purLinesBody .pur-eff').forEach(td => { const r = purLines[Number(td.dataset.i)]; if (r) td.textContent = (Number(r.cost || 0) * f).toFixed(2) + (Math.abs(f - 1) > 0.0005 ? ` (${f > 1 ? '+' : ''}${((f - 1) * 100).toFixed(1)}%)` : ''); });
   document.getElementById('purSubTotal').value = sub.toFixed(2);
   document.getElementById('purFinalTotal').value = net.toFixed(2) + ' ج.م';
   return net;
@@ -9101,6 +9104,7 @@ function savePurchaseInvoice() {
   let preservedIso = toIsoDateSafe(new Date());
   let preservedDateStr = formatArabicDateTime(new Date());
 
+  const isEdit = !!editingPurId;
   if (editingPurId) {
     const oldPur = db.purchases.find(p => p.id === editingPurId);
     if (oldPur) {
@@ -9156,7 +9160,7 @@ function savePurchaseInvoice() {
     supplierId: supId || null,
     supplierName,
     summary: purLines.map(r => `${r.name} (${r.qty})`).join('، '),
-    items: JSON.parse(JSON.stringify(purLines)),
+    items: JSON.parse(JSON.stringify(purLines)).map(x => ({ ...x, landedCost: parseFloat((Number(x.cost || 0) * landedFactor).toFixed(4)) })),
     discount: parseFloat(document.getElementById('purDiscount').value) || 0,
     extra: parseFloat(document.getElementById('purExtra').value) || 0,
     total: netTotal,
@@ -9178,8 +9182,24 @@ function savePurchaseInvoice() {
   renderReports();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   showToast('تم حفظ فاتورة الشراء وتحديث المخزون.');
+  if (!isEdit && confirm('تطبع باركود (ملصقات) للأصناف دي دلوقتي؟')) purLabels(purRecord.id);
 }
 
+function purLabels(purId) {
+  const p = db.purchases.find(x => x.id === purId);
+  if (!p) return;
+  const q = [];
+  (p.items || []).forEach(r => {
+    const inv = db.inventory.find(i => Number(i.id) === Number(r.itemId));
+    if (!inv) return;
+    const n = inv.unit === 'جرام' ? 1 : Math.max(1, Math.ceil(Number(r.qty) || 1));
+    const ex = q.find(x => x.id === inv.id);
+    if (ex) ex.copies += n; else q.push({ id: inv.id, copies: n });
+  });
+  if (!q.length) return showToast('أصناف الفاتورة مش موجودة في المخزن.');
+  lpQueue = q;
+  openLabelPrint(null);
+}
 function openPurchaseForEdit(purId) {
   if (!can('purchases')) return showToast('تعديل فواتير الشراء يتطلب صلاحية.');
   const target = db.purchases.find(p => p.id === purId);
@@ -9263,6 +9283,7 @@ function renderPurchasesHistory() {
       <td>${p.notes}</td>
       <td onclick="event.stopPropagation()">
         ${can('purchases') ? `
+          <button class="btn btn-brand btn-sm" onclick="purLabels('${p.id}')" title="طباعة باركود أصناف الفاتورة">🏷️</button>
           <button class="btn btn-gold btn-sm" onclick="openPurchaseForEdit('${p.id}')">تعديل</button>
           <button class="btn btn-soft btn-sm" onclick="openEditDateModal('purchase', '${p.id}')">تاريخ</button>
           <button class="btn btn-bad btn-sm" onclick="deletePurchase('${p.id}')">حذف</button>
@@ -9279,13 +9300,14 @@ function openPurchaseTopCard(purId, scrollTop = true) {
   if (!p || !el) return;
   selectedPurInspectorId = purId;
   const rowsHtml = (p.items || []).map(r =>
-    `<tr><td>${r.name}</td><td>${r.qty} ${r.unit || ''}</td><td>${Number(r.cost || 0).toFixed(2)}</td><td><strong>${Number(r.total || 0).toFixed(2)}</strong></td></tr>`
+    `<tr><td>${r.name}</td><td>${r.qty} ${r.unit || ''}</td><td>${Number(r.cost || 0).toFixed(2)}</td><td style="color:var(--brand);font-weight:700;">${r.landedCost != null ? Number(r.landedCost).toFixed(2) : '—'}</td><td><strong>${Number(r.total || 0).toFixed(2)}</strong></td></tr>`
   ).join('');
   el.innerHTML = `
     <div class="inspector-head">
       <div class="inspector-title">🚚 تفاصيل فاتورة الشراء: <span>${p.id}</span></div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         ${can('purchases') ? `
+          <button class="btn btn-brand btn-sm" onclick="purLabels('${p.id}')">🏷️ طباعة باركود</button>
           <button class="btn btn-gold btn-sm" onclick="openPurchaseForEdit('${p.id}')">✏️ تعديل الفاتورة</button>
           <button class="btn btn-soft btn-sm" onclick="openEditDateModal('purchase', '${p.id}')">🗓️ تعديل التاريخ</button>
           <button class="btn btn-bad btn-sm" onclick="deletePurchase('${p.id}')">حذف</button>
@@ -9305,7 +9327,7 @@ function openPurchaseTopCard(purId, scrollTop = true) {
     </div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>الإجمالي</th></tr></thead>
+        <thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>التكلفة الفعلية</th><th>الإجمالي</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>
@@ -12781,5 +12803,6 @@ window.addEventListener('load', () => { try { initTips(); initTableSort(); enhan
 applyBrandUI();
 updateSaveBadgeUI('saved');
 </script>
+<script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 </body>
 </html>
