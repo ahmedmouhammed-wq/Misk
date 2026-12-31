@@ -898,7 +898,7 @@ kbd.kb { font-family:inherit; font-size:11px; padding:1px 6px; border:1px solid 
       <span class="pill" id="topUserBadge">المستخدم: —</span>
       <select id="topBranchSel" onchange="switchBranch(this.value)" style="display:none; padding:5px 8px; border-radius:99px; font-family:inherit; font-size:12.5px;" data-tip="الفرع الحالي. الماستر والأدمن يقدروا يبدّلوا بين الفروع"></select>
       <button class="btn btn-soft btn-sm" onclick="openModal('myThemeModal')" title="اختيار مظهر البرنامج (يثبت لحسابك فقط)">🎨</button>
-      <span class="pill" id="topShiftBadge">الوردية: —</span>
+      <span class="pill" id="topShiftBadge" onclick="openShiftCard()" style="cursor:pointer;" title="درج الوردية">الوردية: —</span>
       <span class="pill" id="abBanner" style="display:none; cursor:pointer; background:#fff3cd; color:#7a5200; border:1px solid #e0b100;" title="اضغط لتأكيد النسخ التلقائي">🗄️ اضغط هنا لتأكيد النسخ التلقائي</span>
       <span class="pill" id="backupReminderBadge" style="display:none; cursor:pointer; background:#fff3cd; color:#7a5200; border:1px solid #e0b100;" onclick="exportFullBackup()" title="اضغط لتنزيل نسخة احتياطية الآن"></span>
       <span class="pill" id="cloudBadge" style="display:none; cursor:pointer;" onclick="onCloudBadgeClick()"></span>
@@ -2006,6 +2006,12 @@ kbd.kb { font-family:inherit; font-size:11px; padding:1px 6px; border:1px solid 
     <div class="modal-head"><h3 id="rptTitle"></h3><span style="display:flex;gap:6px;"><button class="btn btn-gold btn-sm" onclick="rptPrint()">🖨️ طباعة / Word</button><button class="btn btn-soft btn-sm" onclick="closeModal('rptModal')">إغلاق</button></span></div>
     <div id="rptControls"></div>
     <div id="rptBody" style="margin-top:10px;"></div>
+  </div>
+</div>
+<div id="shiftModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-head"><h3>💵 درج الوردية</h3><button class="btn btn-soft btn-sm" onclick="closeModal('shiftModal')">إغلاق</button></div>
+    <div id="shiftBody"></div>
   </div>
 </div>
 <div id="cloudModal" class="modal-backdrop">
@@ -5601,6 +5607,67 @@ function rspRun() {
   rptShow(html);
 }
 
+
+/* ===== درج الوردية (v51): درج واحد لكل فرع = خزنة الفرع ===== */
+function shiftDrawerSafe() {
+  const l = getActiveSafesList();
+  return l.find(x => x.key === 'cash_drawer') || l.find(x => /cash|drawer|درج/i.test(x.key + ' ' + x.label)) || l[0] || null;
+}
+function shiftKey() { return 'misk_shift_' + (sessionUser ? sessionUser.id : 'x'); }
+function shiftBegin() {
+  try {
+    const sf = shiftDrawerSafe(); if (!sf || !sessionUser) return;
+    const bal = computeAllSafeBalances()[sf.key] || 0;
+    localStorage.setItem(shiftKey(), JSON.stringify({ ts: dayTsOf(formatArabicDateTime(new Date()), ''), at: Date.now(), open: r2x(bal), br: curBranchId, key: sf.key }));
+  } catch (e) {}
+}
+function shiftGet() { try { return JSON.parse(localStorage.getItem(shiftKey()) || 'null'); } catch (e) { return null; } }
+function openShiftCard() {
+  if (!sessionUser) return;
+  let st = shiftGet(); if (!st || st.br !== curBranchId) { shiftBegin(); st = shiftGet(); }
+  const sf = shiftDrawerSafe(); if (!sf || !st) return showToast('لا توجد خزنة للفرع.');
+  const bal = r2x(computeAllSafeBalances()[sf.key] || 0);
+  const ents = buildSafeEntries().filter(e => e.safe === sf.key && e.ts > st.ts);
+  const inSales = r2x(ents.filter(e => e.kind === 'sale').reduce((a, e) => a + e.inAmt, 0));
+  const inOther = r2x(ents.filter(e => e.kind !== 'sale').reduce((a, e) => a + e.inAmt, 0));
+  const outAll = r2x(ents.reduce((a, e) => a + e.outAmt, 0));
+  const mine = db.sales.filter(x => x.seller === sessionUser.name && dayTsOf(x.date, x.isoDate) > st.ts);
+  const mineCash = r2x(mine.filter(x => x.safe === sf.key).reduce((a, x) => a + Number(x.total || 0) + Number(x.returnedAmount || 0), 0));
+  const f = n => fmtMoney(n);
+  document.getElementById('shiftBody').innerHTML = `
+    <div style="background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:10px 14px; line-height:2;">
+      الفرع: <strong>${invEsc(brName(curBranchId))}</strong> · الدرج: <strong>${invEsc(sf.label)}</strong><br>
+      دخلت الساعة: <strong>${invEsc(shiftStartStr || '—')}</strong><br>
+      رصيد الدرج وقت دخولك: <strong>${f(st.open)}</strong><br>
+      + مبيعات نقدية في الدرج منذ دخولك: <strong style="color:#14683a">${f(inSales)}</strong><br>
+      + إيداعات/تحصيلات أخرى: <strong style="color:#14683a">${f(inOther)}</strong><br>
+      − مرتجعات ومصروفات ومدفوعات: <strong style="color:#9b1c1c">${f(outAll)}</strong><br>
+      <div style="font-size:18px; margin-top:4px;">المتوقع الآن في الدرج: <strong>${f(bal)}</strong></div>
+    </div>
+    <div style="margin-top:8px; font-size:13px; color:var(--muted);">مبيعاتك أنت منذ دخولك: ${mine.length} فاتورة${mineCash ? ' — منها ' + f(mineCash) + ' في الدرج' : ''}. الأرقام بتشمل حركة كل العاملين على نفس الدرج.</div>
+    <div class="field" style="margin-top:12px;"><label>عدّ الدرج الفعلي (اختياري)</label><input type="number" id="shiftCount" step="0.01" oninput="shiftCountDiff()" placeholder="اكتب المبلغ اللي في الدرج"></div>
+    <div id="shiftDiff" style="font-weight:700; margin:6px 0;"></div>
+    <button class="btn btn-gold" style="width:100%;" onclick="shiftSaveCount()">📝 تسجيل العدّ</button>`;
+  window.__shiftExpected = bal;
+  openModal('shiftModal');
+}
+function shiftCountDiff() {
+  const v = document.getElementById('shiftCount').value; const el = document.getElementById('shiftDiff');
+  if (v === '') { el.textContent = ''; return; }
+  const d = r2x(Number(v) - Number(window.__shiftExpected || 0));
+  el.textContent = d === 0 ? '✅ مطابق' : (d > 0 ? '🔺 زيادة ' + fmtMoney(d) : '🔻 عجز ' + fmtMoney(-d));
+  el.style.color = d === 0 ? '#14683a' : (d > 0 ? '#7a5200' : '#9b1c1c');
+}
+function shiftSaveCount() {
+  const v = document.getElementById('shiftCount').value; if (v === '') return showToast('اكتب المبلغ الفعلي الأول.');
+  const exp = Number(window.__shiftExpected || 0), act = Number(v), d = r2x(act - exp);
+  const sf = shiftDrawerSafe();
+  logAudit('عدّ الدرج', `${sf ? sf.label : ''} — المتوقع ${fmtMoney(exp)} / الفعلي ${fmtMoney(act)} / الفرق ${fmtMoney(d)}`);
+  saveDB(db, { silentToast: true, fromAuto: true });
+  showToast(d === 0 ? 'تم تسجيل العدّ: مطابق ✅' : 'تم تسجيل العدّ، الفرق ' + fmtMoney(d));
+  closeModal('shiftModal');
+}
+
 let cloudMergeDepth = 0;
 async function cloudHandleConflict() {
   if (cloudMergeDepth >= 4) { setTimeout(() => { try { cloudPull(); } catch (e) {} }, 30000); return; }
@@ -7471,6 +7538,7 @@ async function loginUser() {
   try { applyBranchView(db, userBranch(found)); _auditPrev = auditSnapshot(db); } catch (e) { console.error(e); }
   document.getElementById('loginPassword').value = '';
   logAudit('تسجيل دخول', '');
+  shiftBegin();
   const now = new Date();
   shiftStartStr = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
@@ -7479,7 +7547,7 @@ async function loginUser() {
   document.getElementById('loginView').style.display = 'none';
   document.getElementById('appView').style.display = 'flex';
   document.getElementById('topUserBadge').textContent = 'المستخدم: ' + found.name;
-  document.getElementById('topShiftBadge').textContent = 'دخول: ' + shiftStartStr;
+  document.getElementById('topShiftBadge').textContent = '💵 دخول: ' + shiftStartStr;
 
   applyRoleVisibility();
   refreshAll();
