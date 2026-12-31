@@ -5907,8 +5907,7 @@ function receiptDoc(sale, cfg) {
     .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-bottom:8px}table.grid{border:1px solid #000}table.grid th{background:#eee;border:1px solid #000;padding:5px}table.grid td{border:1px solid #999;padding:5px}
     .a4bot{display:flex;justify-content:space-between;align-items:flex-start;margin-top:12px}.a4bot .tot{width:45%;border:1px solid #000;padding:6px}` : ''}`;
   const pageRule = g.type === 'roll' ? '' : `@page{size:${g.size};margin:10mm}`;
-  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div><script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
-</body></html>`;
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${prEsc(sale.id)}</title><style>${css}${pageRule}</style><style id="pgRule"></style></head><body><div class="rc">${receiptBody(sale, cfg)}</div></body></html>`;
 }
 
 /* --- الملصقات --- */
@@ -13706,5 +13705,6 @@ updateSaveBadgeUI('saved');
   const _rr = resetRecipeForm; resetRecipeForm = function () { _rr(); recDelToggle(); };
 })();
 </script>
+<script>if('serviceWorker' in navigator && /^https?:/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 </body>
 </html>
