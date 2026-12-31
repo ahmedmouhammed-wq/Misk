@@ -1790,6 +1790,8 @@ kbd.kb { font-family:inherit; font-size:11px; padding:1px 6px; border:1px solid 
       <div class="card">
         <h3 class="card-title">أزرار التقارير المتخصصة</h3>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-brand" onclick="openItemMovement()">📦 حركة صنف</button>
+          <button class="btn btn-brand" onclick="openSalesPeriodReport()">📅 مبيعات يومي / أسبوعي / شهري</button>
           <button class="btn btn-brand" onclick="openReportPopup('top_profit')">🏆 الأكثر مبيعاً وربحاً</button>
           <button class="btn btn-gold" onclick="openReportPopup('slow_stock')">🐢 الأصناف الراكدة والمجمدة</button>
           <button class="btn btn-soft" onclick="openReportPopup('stock_variance')">⚖️ العجز وفروق الجرد والفاقد</button>
@@ -1997,6 +1999,13 @@ kbd.kb { font-family:inherit; font-size:11px; padding:1px 6px; border:1px solid 
   <div class="modal-box" style="max-width:520px;">
     <div class="modal-head"><h3>📜 النسخ الاحتياطية على السحابة</h3><button class="btn btn-soft btn-sm" onclick="closeModal('cloudBackupsModal')">إغلاق</button></div>
     <div id="cloudBackupsBody"></div>
+  </div>
+</div>
+<div id="rptModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:900px;">
+    <div class="modal-head"><h3 id="rptTitle"></h3><span style="display:flex;gap:6px;"><button class="btn btn-gold btn-sm" onclick="rptPrint()">🖨️ طباعة / Word</button><button class="btn btn-soft btn-sm" onclick="closeModal('rptModal')">إغلاق</button></span></div>
+    <div id="rptControls"></div>
+    <div id="rptBody" style="margin-top:10px;"></div>
   </div>
 </div>
 <div id="cloudModal" class="modal-backdrop">
@@ -5465,6 +5474,131 @@ async function cloudRestoreBackup(id) {
     closeModal('cloudBackupsModal'); renderCloudModal();
     showToast('تم استرجاع النسخة ورفعها للسحابة.');
   } catch (e) { showToast('تعذر الاسترجاع: ' + (cloudNetError(e) ? 'لا يوجد اتصال' : e.message)); }
+}
+
+
+/* ===== تقارير: حركة صنف + مبيعات يومي/أسبوعي/شهري (v51) ===== */
+function allBranchArr(key) {
+  const out = (db[key] || []).slice();
+  try {
+    if (db._br && db._br.main && Array.isArray(db._br.main[key])) out.push(...db._br.main[key]);
+    Object.keys(db.branchStore || {}).forEach(id => { if (id !== curBranchId && Array.isArray(db.branchStore[id][key])) out.push(...db.branchStore[id][key]); });
+  } catch (e) {}
+  return out;
+}
+const rpt = { title: '', html: '' };
+function rptOpen(title, controlsHtml) {
+  document.getElementById('rptTitle').textContent = title;
+  document.getElementById('rptControls').innerHTML = controlsHtml;
+  document.getElementById('rptBody').innerHTML = ''; rpt.title = title; rpt.html = '';
+  openModal('rptModal');
+}
+function rptPrint() { if (!rpt.html) return showToast('اعرض التقرير الأول.'); openPrintablePdfWindow(rpt.title, rpt.html); }
+function rptShow(html) { rpt.html = html; document.getElementById('rptBody').innerHTML = '<div class="table-wrap">' + html + '</div>'; }
+const _rf = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const _rq = n => String(Math.round(Number(n || 0) * 1000) / 1000);
+function rptIsoToday() { return toIsoDateSafe(new Date()); }
+function rptIsoDaysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return toIsoDateSafe(d); }
+
+/* ---------- حركة صنف ---------- */
+function openItemMovement() {
+  rptOpen('📦 تقرير حركة صنف',
+    `<div class="field"><label>ابحث عن الصنف (اسم / كود / باركود)</label><input id="rimQ" oninput="rimFilter()" placeholder="اكتب جزء من الاسم..."></div>
+     <div class="field"><select id="rimSel" size="5" style="width:100%" onchange="rimRun()"></select></div>
+     <div style="display:flex; gap:8px; flex-wrap:wrap;"><div class="field"><label>من</label><input type="date" id="rimFrom" onchange="rimRun()"></div><div class="field"><label>إلى</label><input type="date" id="rimTo" onchange="rimRun()"></div></div>`);
+  rimFilter();
+}
+function rimFilter() {
+  const q = document.getElementById('rimQ').value.trim();
+  const list = db.inventory.filter(i => !q || arHas([i.name, i.code, i.barcode].join(' '), q)).slice(0, 80);
+  const sel = document.getElementById('rimSel');
+  sel.innerHTML = list.map(i => `<option value="${i.id}">${invEsc(i.name)} — رصيد ${_rq(i.qty)}</option>`).join('');
+  if (list.length === 1) { sel.selectedIndex = 0; rimRun(); }
+}
+function itemMovementData(itemId) {
+  const inv = db.inventory.find(i => String(i.id) === String(itemId)); if (!inv) return null;
+  const ev = []; let seq = 0;
+  const add = (ts, kind, ref, inQ, outQ, note) => ev.push({ ts, kind, ref, inQ, outQ, note: note || '', seq: seq++ });
+  db.purchases.forEach(p => (p.items || []).forEach(l => { if (String(l.itemId) === String(inv.id)) add(dayTsOf(p.date, p.isoDate), 'شراء', p.id, Number(l.qty || 0), 0, (p.supplierName || '') + (l.cost ? ' — بسعر ' + _rf(l.cost) : '')); }));
+  db.sales.forEach(sl => (sl.items || []).forEach(l => { if (String(l.itemId) === String(inv.id)) add(dayTsOf(sl.date, sl.isoDate), 'بيع', sl.id, 0, sl.noStock ? 0 : Number(l.qty || 0) + Number(l.returnedQty || 0), (sl.noStock ? 'فاتورة قديمة بدون خصم مخزون — الكمية ' + _rq(Number(l.qty || 0) + Number(l.returnedQty || 0)) : '') + (sl.customerName ? ' ' + sl.customerName : '')); }));
+  (db.returns || []).forEach(r => (r.items || []).forEach(l => { if (String(l.itemId) === String(inv.id)) { const sl = db.sales.find(x => x.id === r.saleId); add(dayTsOf(r.date, r.isoDate), 'مرتجع بيع', r.id, sl && sl.noStock ? 0 : Number(l.qty || 0), 0, 'على ' + r.saleId); } }));
+  (db.stocktakes || []).forEach(st => { if (st.status !== 'approved') return; (st.rows || []).forEach(r => { if (String(r.itemId) === String(inv.id) && Number(r.diff || 0) !== 0) { const d = Number(r.diff); add(dayTsOf(st.date, st.isoDate), 'جرد', st.id, d > 0 ? d : 0, d < 0 ? -d : 0, 'عدّ فعلي ' + _rq(r.actualQty) + ' مقابل دفتري ' + _rq(r.bookQty)); } }); });
+  (db.branchTransfers || []).forEach(t => {
+    const same = (t.barcode && inv.barcode && t.barcode === inv.barcode) || (t.itemCode && inv.code && t.itemCode === inv.code) || t.itemName === inv.name;
+    if (!same) return;
+    if (t.from === curBranchId) add(dayTsOf(t.date, t.isoDate), 'تحويل صادر', t.id, 0, Number(t.qty || 0), 'إلى ' + brName(t.to));
+    else if (t.to === curBranchId) add(dayTsOf(t.date, t.isoDate), 'تحويل وارد', t.id, Number(t.qty || 0), 0, 'من ' + brName(t.from));
+  });
+  ev.sort((a, b) => a.ts - b.ts || a.seq - b.seq);
+  const net = ev.reduce((a, e) => a + e.inQ - e.outQ, 0);
+  const open = Number(inv.qty || 0) - net;
+  let run = open; ev.forEach(e => { run += e.inQ - e.outQ; e.bal = run; e.day = dayKeyOfTs(e.ts); });
+  return { inv, ev, open };
+}
+function rimRun() {
+  const id = document.getElementById('rimSel').value; if (!id) return;
+  const D = itemMovementData(id); if (!D) return;
+  const from = document.getElementById('rimFrom').value, to = document.getElementById('rimTo').value;
+  const inRange = e => (!from || e.day >= from) && (!to || e.day <= to);
+  const before = D.ev.filter(e => from && e.day < from);
+  const openP = before.length ? before[before.length - 1].bal : (from ? D.open + 0 : D.open);
+  const rows = D.ev.filter(inRange);
+  const totIn = rows.reduce((a, e) => a + e.inQ, 0), totOut = rows.reduce((a, e) => a + e.outQ, 0);
+  const html = `<div class="meta">الصنف: <b>${invEsc(D.inv.name)}</b> · الكود: ${invEsc(D.inv.code || '—')} · الرصيد الحالي: <b>${_rq(D.inv.qty)}</b> ${invEsc(D.inv.unit || '')}${from || to ? ' · الفترة: ' + invEsc(from || '...') + ' إلى ' + invEsc(to || '...') : ''}</div>
+  <table><thead><tr><th>التاريخ</th><th>الحركة</th><th>المرجع</th><th>وارد</th><th>صادر</th><th>الرصيد</th><th>ملاحظات</th></tr></thead><tbody>
+  <tr><td></td><td>رصيد قبل ${from ? 'الفترة' : 'أول حركة مسجلة'}${from ? '' : ' (محسوب)'}</td><td></td><td></td><td></td><td><b>${_rq(openP)}</b></td><td></td></tr>
+  ${rows.map(e => `<tr><td>${invEsc(e.day)}</td><td>${invEsc(e.kind)}</td><td>${invEsc(e.ref)}</td><td>${e.inQ ? _rq(e.inQ) : ''}</td><td>${e.outQ ? _rq(e.outQ) : ''}</td><td><b>${_rq(e.bal)}</b></td><td>${invEsc(e.note)}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center">لا توجد حركات في هذه الفترة</td></tr>'}
+  <tr style="font-weight:700"><td colspan="3">الإجمالي</td><td>${_rq(totIn)}</td><td>${_rq(totOut)}</td><td>${_rq(rows.length ? rows[rows.length - 1].bal : openP)}</td><td></td></tr></tbody></table>
+  <p style="font-size:12px;color:#5c6d67">الرصيد الابتدائي محسوب من الرصيد الحالي مطروحاً منه الحركات المسجلة، فيشمل أي كميات اتسجلت يدوياً من شاشة المخزون.</p>`;
+  rptShow(html);
+}
+
+/* ---------- مبيعات يوم بيوم / أسبوع بأسبوع / شهر بشهر ---------- */
+function openSalesPeriodReport() {
+  rptOpen('📅 تقرير المبيعات الدوري',
+    `<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:end;">
+      <div class="field"><label>التجميع</label><select id="rspMode" onchange="rspRun()"><option value="day">يوم بيوم</option><option value="week">أسبوع بأسبوع (السبت - الجمعة)</option><option value="month">شهر بشهر</option></select></div>
+      <div class="field"><label>من</label><input type="date" id="rspFrom" value="${rptIsoDaysAgo(29)}" onchange="rspRun()"></div>
+      <div class="field"><label>إلى</label><input type="date" id="rspTo" value="${rptIsoToday()}" onchange="rspRun()"></div>
+      <div class="field"><label>الفروع</label><select id="rspBr" onchange="rspRun()"><option value="cur">الفرع الحالي</option><option value="all">كل الفروع</option></select></div>
+    </div>`);
+  rspRun();
+}
+function rspBucket(iso, mode) {
+  if (mode === 'day') return { k: iso, label: iso + ' — ' + (DAY_NAMES_AR[new Date(iso + 'T00:00:00Z').getUTCDay()] || '') };
+  if (mode === 'month') return { k: iso.slice(0, 7), label: iso.slice(0, 7) };
+  const d = new Date(iso + 'T00:00:00Z'); const back = (d.getUTCDay() + 1) % 7; d.setUTCDate(d.getUTCDate() - back);
+  const e = new Date(d); e.setUTCDate(e.getUTCDate() + 6);
+  const f = x => x.toISOString().slice(0, 10);
+  return { k: f(d), label: f(d) + ' ← ' + f(e) };
+}
+function rspRun() {
+  const mode = document.getElementById('rspMode').value, from = document.getElementById('rspFrom').value, to = document.getElementById('rspTo').value;
+  const all = document.getElementById('rspBr').value === 'all';
+  const sales = all ? allBranchArr('sales') : db.sales, rets = all ? allBranchArr('returns') : db.returns;
+  const showProf = can('profits');
+  const B = {};
+  const get = iso => { const b = rspBucket(iso, mode); return B[b.k] || (B[b.k] = { label: b.label, n: 0, gross: 0, credit: 0, ret: 0, cogs: 0, retCost: 0, disc: 0 }); };
+  const retCostBySale = {}; rets.forEach(r => { retCostBySale[r.saleId] = (retCostBySale[r.saleId] || 0) + retCostOf(r); });
+  sales.forEach(sl => {
+    const iso = dayKeyOfTs(dayTsOf(sl.date, sl.isoDate)); if (!iso || (from && iso < from) || (to && iso > to)) return;
+    const b = get(iso); const g = Number(sl.total || 0) + Number(sl.returnedAmount || 0);
+    b.n++; b.gross += g; if (sl.safe === 'customer_credit') b.credit += g;
+    b.cogs += Number(sl.cogs || 0) + (retCostBySale[sl.id] || 0); b.disc += Number(sl.discountValue || sl.discount || 0);
+  });
+  rets.forEach(r => {
+    const iso = dayKeyOfTs(dayTsOf(r.date, r.isoDate)); if (!iso || (from && iso < from) || (to && iso > to)) return;
+    const b = get(iso); b.ret += Number(r.amount || 0); b.retCost += retCostOf(r);
+  });
+  const keys = Object.keys(B).sort();
+  const T = { n: 0, gross: 0, credit: 0, ret: 0, cogs: 0, retCost: 0 };
+  const rows = keys.map(k => { const b = B[k]; Object.keys(T).forEach(f => T[f] += b[f]); const net = b.gross - b.ret; const profit = (b.gross - b.cogs) - (b.ret - b.retCost); return `<tr><td style="white-space:nowrap">${invEsc(b.label)}</td><td>${b.n}</td><td>${_rf(b.gross)}</td><td>${b.credit ? _rf(b.credit) : ''}</td><td>${b.ret ? _rf(b.ret) : ''}</td><td><b>${_rf(net)}</b></td>${showProf ? `<td>${_rf(profit)}</td>` : ''}<td>${b.n ? _rf(b.gross / b.n) : ''}</td></tr>`; }).join('');
+  const tn = T.gross - T.ret, tp = (T.gross - T.cogs) - (T.ret - T.retCost);
+  const html = `<div class="meta">${all ? 'كل الفروع' : 'الفرع: ' + invEsc(brName(curBranchId))} · من ${invEsc(from || '...')} إلى ${invEsc(to || '...')}</div>
+  <table><thead><tr><th>الفترة</th><th>عدد الفواتير</th><th>إجمالي المبيعات</th><th>منها آجل</th><th>المرتجعات</th><th>الصافي</th>${showProf ? '<th>الربح</th>' : ''}<th>متوسط الفاتورة</th></tr></thead><tbody>${rows || '<tr><td colspan="8" style="text-align:center">لا توجد مبيعات في هذه الفترة</td></tr>'}
+  <tr style="font-weight:700"><td>الإجمالي</td><td>${T.n}</td><td>${_rf(T.gross)}</td><td>${_rf(T.credit)}</td><td>${_rf(T.ret)}</td><td>${_rf(tn)}</td>${showProf ? `<td>${_rf(tp)}</td>` : ''}<td>${T.n ? _rf(T.gross / T.n) : ''}</td></tr></tbody></table>
+  <p style="font-size:12px;color:#5c6d67">المرتجعات بتتحسب في يوم المرتجع نفسه، والربح بعد خصم تكلفة البضاعة المرتجعة.</p>`;
+  rptShow(html);
 }
 
 let cloudMergeDepth = 0;
