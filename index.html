@@ -9882,7 +9882,7 @@ function openPurchaseTopCard(purId, scrollTop = true) {
           <button class="btn btn-bad btn-sm" onclick="deletePurchase('${p.id}')">حذف</button>
         ` : ''}
         ${isTop(sessionUser) ? `<button class="btn btn-ok btn-sm" onclick="exportSinglePurchaseExcel('${p.id}')">📊 Excel</button>` : ''}
-        ${isTop(sessionUser) ? `<button class="btn btn-soft btn-sm" onclick="exportSinglePurchasePdf('${p.id}')">📄 PDF</button>` : ''}
+        ${isTop(sessionUser) ? `<button class="btn btn-soft btn-sm" onclick="exportSinglePurchasePdf('${p.id}')">🖨️ طباعة A4 / Word</button>` : ''}
         <button class="btn btn-soft btn-sm" onclick="closeTopInspector('purchases')">إغلاق ✕</button>
       </div>
     </div>
@@ -13389,17 +13389,7 @@ function exportSinglePurchaseExcel(purId) {
   triggerCsvDownload(`${p.id}_${toIsoDateSafe(new Date())}.csv`, rows);
 }
 
-function exportSinglePurchasePdf(purId) {
-  const p = db.purchases.find(x => x.id === purId);
-  if (!p) return;
-  const rowsHtml = (p.items || []).map(r =>
-    `<tr><td>${r.name}</td><td>${r.qty}</td><td>${Number(r.cost).toFixed(2)}</td><td>${Number(r.total).toFixed(2)}</td></tr>`
-  ).join('');
-  openPrintablePdfWindow(`فاتورة شراء ${p.id}`, `
-    <p><strong>التاريخ:</strong> ${p.date} | <strong>المورد:</strong> ${p.supplierName} | <strong>الصافي:</strong> ${fmtMoney(p.total)}</p>
-    <table><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>الإجمالي</th></tr></thead><tbody>${rowsHtml}</tbody></table>
-  `);
-}
+function exportSinglePurchasePdf(purId) { printPurchaseA4(purId); }
 
 function exportStocktakesToExcel() {
   if (!requireOwnerForExport()) return;
