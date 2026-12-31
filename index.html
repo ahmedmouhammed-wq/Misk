@@ -1993,6 +1993,12 @@ kbd.kb { font-family:inherit; font-size:11px; padding:1px 6px; border:1px solid 
 </div>
 
 <!-- ==================== نافذة إدارة المستخدمين والصلاحيات ==================== -->
+<div id="cloudBackupsModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:520px;">
+    <div class="modal-head"><h3>📜 النسخ الاحتياطية على السحابة</h3><button class="btn btn-soft btn-sm" onclick="closeModal('cloudBackupsModal')">إغلاق</button></div>
+    <div id="cloudBackupsBody"></div>
+  </div>
+</div>
 <div id="cloudModal" class="modal-backdrop">
   <div class="modal-box" style="max-width:520px;">
     <div class="modal-head">
@@ -5375,6 +5381,92 @@ async function cloudPush() {
   renderCloudModal();
 }
 
+
+/* ===== نسخ احتياطية يومية على السحابة (v51) ===== */
+const BACKUP_KEEP = 30, BACKUP_EVERY_MS = 20 * 3600 * 1000;
+const CLOUD_BACKUP_SQL = '-- مِسك: جدول النسخ الاحتياطية اليومية (شغّله مرة واحدة في Supabase > SQL Editor)\ncreate table if not exists public.shop_backups (\n  id bigint generated always as identity primary key,\n  created_at timestamptz not null default now(),\n  doc_version int,\n  by_email text,\n  size_kb int,\n  data jsonb not null\n);\n\nalter table public.shop_backups enable row level security;\n\ndrop policy if exists "bk_select" on public.shop_backups;\ndrop policy if exists "bk_insert" on public.shop_backups;\ndrop policy if exists "bk_delete" on public.shop_backups;\n\ncreate policy "bk_select" on public.shop_backups for select to authenticated using (true);\ncreate policy "bk_insert" on public.shop_backups for insert to authenticated with check (true);\ncreate policy "bk_delete" on public.shop_backups for delete to authenticated using (true);\n';
+let _bkBusy = false, _bkTimer = null;
+function cloudAgeTxt(ts) {
+  if (!ts) return '—';
+  const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (m < 2) return 'الآن';
+  if (m < 60) return 'من ' + m + ' دقيقة';
+  const h = Math.round(m / 60); if (h < 48) return 'من ' + h + ' ساعة';
+  return 'من ' + Math.round(h / 24) + ' يوم';
+}
+async function cloudBackupNow(manual) {
+  const st = cloudGetState();
+  if (!st.refresh || _bkBusy) return false;
+  _bkBusy = true; st.backupTry = Date.now();
+  try {
+    if (!manual) {
+      const last = await cloudHttp('/rest/v1/shop_backups?select=created_at&order=created_at.desc&limit=1');
+      if (Array.isArray(last) && last.length) {
+        const t = new Date(last[0].created_at).getTime();
+        if (Date.now() - t < BACKUP_EVERY_MS) { st.lastBackup = t; st.backupErr = null; cloudSaveState(); return true; }
+      }
+    }
+    const doc = JSON.parse(JSON.stringify(dbPersist(db)));
+    const size = Math.round(JSON.stringify(doc).length / 1024);
+    await cloudHttp('/rest/v1/shop_backups', { method: 'POST', body: { data: doc, doc_version: st.version, by_email: st.email || null, size_kb: size }, headers: { Prefer: 'return=minimal' } });
+    st.lastBackup = Date.now(); st.backupErr = null; cloudSaveState();
+    try {
+      const old = await cloudHttp(`/rest/v1/shop_backups?select=id&order=created_at.desc&offset=${BACKUP_KEEP}&limit=200`);
+      if (Array.isArray(old) && old.length) await cloudHttp(`/rest/v1/shop_backups?id=in.(${old.map(r => r.id).join(',')})`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    } catch (e) { /* التنظيف اختياري */ }
+    return true;
+  } catch (e) {
+    const missing = e.cloudHttp && (e.status === 404 || /shop_backups|schema cache|relation/i.test(e.message || ''));
+    st.backupErr = missing ? 'no-table' : (cloudNetError(e) ? 'offline' : (e.message || 'خطأ'));
+    cloudSaveState();
+    return false;
+  } finally { _bkBusy = false; if (document.getElementById('cloudModal') && document.getElementById('cloudModal').classList.contains('open')) renderCloudModal(); }
+}
+function cloudBackupMaybe() {
+  const st = cloudGetState();
+  if (!st.refresh || !cloudLinked() || st.dirty || cloudBusy || st.lastError || navigator.onLine === false) return;
+  if (st.backupErr === 'no-table' && Date.now() - (st.backupTry || 0) < 6 * 3600 * 1000) return;
+  if (Date.now() - (st.backupTry || 0) < 30 * 60 * 1000) return;
+  if (st.lastBackup && Date.now() - st.lastBackup < BACKUP_EVERY_MS) return;
+  cloudBackupNow(false).then(ok => { if (ok) { updateCloudBadge(); } });
+}
+async function cloudManualBackup() {
+  showToast('جاري عمل نسخة احتياطية...');
+  const ok = await cloudBackupNow(true);
+  showToast(ok ? '✅ تم حفظ نسخة احتياطية على السحابة.' : (cloudGetState().backupErr === 'no-table' ? 'جدول النسخ الاحتياطية لسه ما اتعملش في Supabase.' : 'تعذر الحفظ: ' + (cloudGetState().backupErr || '')));
+  renderCloudModal();
+}
+function cloudCopyBackupSql() {
+  const t = CLOUD_BACKUP_SQL;
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => showToast('تم نسخ الكود. الصقه في Supabase ← SQL Editor ثم Run.'), () => prompt('انسخ الكود:', t));
+  else prompt('انسخ الكود:', t);
+}
+async function openCloudBackups() {
+  if (!sessionUser || !isTop(sessionUser)) return showToast('للمالك فقط.');
+  openModal('cloudBackupsModal');
+  const body = document.getElementById('cloudBackupsBody'); body.innerHTML = '<div style="padding:12px;">جاري التحميل...</div>';
+  try {
+    const rows = await cloudHttp('/rest/v1/shop_backups?select=id,created_at,doc_version,by_email,size_kb&order=created_at.desc&limit=60');
+    if (!rows.length) { body.innerHTML = '<div style="padding:12px;">لا توجد نسخ محفوظة بعد.</div>'; return; }
+    body.innerHTML = '<div class="table-wrap"><table data-nosort><thead><tr><th>التاريخ</th><th>الحجم</th><th></th></tr></thead><tbody>' + rows.map(r => `<tr><td>${invEsc(new Date(r.created_at).toLocaleString('ar-EG'))}</td><td>${Number(r.size_kb || 0)} ك.ب</td><td><button class="btn btn-gold btn-sm" onclick="cloudRestoreBackup(${Number(r.id)})">↩️ استرجاع</button></td></tr>`).join('') + '</tbody></table></div>';
+  } catch (e) { body.innerHTML = '<div style="padding:12px;color:var(--bad);">' + (cloudNetError(e) ? 'لا يوجد اتصال.' : (/shop_backups|schema cache|relation/i.test(e.message || '') ? 'جدول النسخ الاحتياطية لسه ما اتعملش في Supabase.' : invEsc(e.message))) + '</div>'; }
+}
+async function cloudRestoreBackup(id) {
+  if (!confirm('هيتم استبدال كل بيانات المحل (على السحابة وكل الأجهزة) بهذه النسخة. هتتحفظ نسخة من الوضع الحالي قبل الاسترجاع. متأكد؟')) return;
+  if (!(await ownerGate('استرجاع نسخة احتياطية'))) return;
+  try {
+    const rows = await cloudHttp(`/rest/v1/shop_backups?id=eq.${Number(id)}&select=data,created_at`);
+    if (!rows || !rows.length || !rows[0].data) return showToast('النسخة غير موجودة.');
+    const main = await cloudFetchRow(false); const st = cloudGetState();
+    cloudDownloadLocalCopy('LocalBeforeRestore');
+    await cloudBackupNow(true);
+    cloudApplyDoc(rows[0].data, main ? main.version : st.version, true);
+    await cloudPush();
+    closeModal('cloudBackupsModal'); renderCloudModal();
+    showToast('تم استرجاع النسخة ورفعها للسحابة.');
+  } catch (e) { showToast('تعذر الاسترجاع: ' + (cloudNetError(e) ? 'لا يوجد اتصال' : e.message)); }
+}
+
 let cloudMergeDepth = 0;
 async function cloudHandleConflict() {
   if (cloudMergeDepth >= 4) { setTimeout(() => { try { cloudPull(); } catch (e) {} }, 30000); return; }
@@ -5466,9 +5558,10 @@ function updateCloudBadge(mode) {
   let txt, bg, col;
   if (mode === 'busy') { txt = '⏳ جاري المزامنة...'; bg = '#e8f1ff'; col = '#1d4f91'; }
   else if (st.version === null || st.version === undefined) { txt = '☁️ بانتظار الربط'; bg = '#fff3cd'; col = '#7a5200'; }
-  else if (st.lastError === 'offline') { txt = st.dirty ? '⚠️ بدون اتصال (محفوظ محلياً)' : '⚠️ بدون اتصال'; bg = '#fff3cd'; col = '#7a5200'; }
+  else if (st.lastError === 'offline') { txt = (st.dirty ? '⚠️ بدون اتصال (محفوظ محلياً)' : '⚠️ بدون اتصال') + (st.lastSync && Date.now() - st.lastSync > 3600000 ? ' — آخر مزامنة ' + cloudAgeTxt(st.lastSync) : ''); bg = '#fff3cd'; col = '#7a5200'; }
   else if (st.lastError) { txt = '❌ خطأ في المزامنة'; bg = '#fde2e2'; col = '#9b1c1c'; }
   else if (st.dirty) { txt = '⏳ بانتظار الرفع'; bg = '#e8f1ff'; col = '#1d4f91'; }
+  else if (st.lastSync && Date.now() - st.lastSync > 6 * 3600000) { txt = '⚠️ آخر مزامنة ' + cloudAgeTxt(st.lastSync); bg = '#fff3cd'; col = '#7a5200'; }
   else { txt = '☁️ متزامن'; bg = '#dff5e6'; col = '#14683a'; }
   el.textContent = txt; el.style.background = bg; el.style.color = col;
 }
@@ -5516,10 +5609,14 @@ function renderCloudModal() {
       الحساب: <strong>${invEsc(st.email || '—')}</strong><br>
       الحالة: <strong>${stateTxt}</strong><br>
       رقم نسخة السحابة: <strong>${st.version ?? '—'}</strong><br>
-      آخر مزامنة: <strong>${last}</strong>
+      آخر مزامنة: <strong>${last}</strong> <span style="color:var(--muted)">(${cloudAgeTxt(st.lastSync)})</span><br>
+      آخر نسخة احتياطية: <strong>${st.lastBackup ? new Date(st.lastBackup).toLocaleString('ar-EG') : '—'}</strong>
     </div>
+    ${st.backupErr === 'no-table' ? '<div style="background:#fff3cd; color:#7a5200; border:1px solid #e0b100; border-radius:10px; padding:10px 14px; margin-top:10px; line-height:1.9;">النسخ الاحتياطي اليومي محتاج خطوة واحدة في Supabase: انسخ الكود ثم الصقه في SQL Editor واضغط Run.<br><button class="btn btn-gold btn-sm" onclick="cloudCopyBackupSql()">📋 نسخ كود الإعداد</button></div>' : (st.backupErr ? '<div style="background:#fde2e2; color:#9b1c1c; border-radius:10px; padding:8px 12px; margin-top:10px; font-weight:700;">النسخ الاحتياطي: ' + invEsc(st.backupErr === 'offline' ? 'بدون اتصال' : st.backupErr) + '</div>' : '')}
     <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
       <button class="btn btn-ok" onclick="cloudSyncNow()">🔄 مزامنة الآن</button>
+      <button class="btn btn-gold" onclick="cloudManualBackup()">💾 نسخة احتياطية الآن</button>
+      <button class="btn btn-soft" onclick="openCloudBackups()">📜 النسخ المحفوظة (استرجاع)</button>
       <button class="btn btn-soft" onclick="cloudForcePull()">⬇️ سحب بيانات السحابة (استبدال بيانات هذا الجهاز)</button>
       <button class="btn btn-soft" onclick="cloudForcePush()">⬆️ رفع بيانات هذا الجهاز (استبدال السحابة)</button>
       <button class="btn btn-bad" onclick="cloudSignOut()">تسجيل الخروج من السحابة</button>
@@ -5587,6 +5684,8 @@ async function cloudForcePush() {
 function cloudStartTimers() {
   clearInterval(cloudPollTimer);
   cloudPollTimer = setInterval(() => { if (navigator.onLine !== false) cloudSyncNow(); }, 20000);
+  clearInterval(_bkTimer); _bkTimer = setInterval(() => { cloudBackupMaybe(); updateCloudBadge(); }, 600000);
+  setTimeout(cloudBackupMaybe, 20000);
 }
 
 function cloudInit() {
@@ -12893,6 +12992,7 @@ function sortTable(table, col, dir) {
   table.__sorting = true;
   keyed.forEach(x => tb.appendChild(x.r));
   table.__sorting = false;
+  try { if (window.__sortMO) window.__sortMO.takeRecords(); } catch (e) {}
 }
 function initTableSort() {
   if (window.__sortInit) return; window.__sortInit = true;
@@ -12917,6 +13017,7 @@ function initTableSort() {
       }
     });
   });
+  window.__sortMO = mo;
   mo.observe(document.body, { childList: true, subtree: true });
 }
 function sortCollectionsByDate(d) {
